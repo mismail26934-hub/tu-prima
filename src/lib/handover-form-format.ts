@@ -115,3 +115,27 @@ export function formatHandoverDate(raw: string): string {
   if (m[4] != null) return `${m[3]}-${mon}-${yy} ${m[4]}:${m[5]}`;
   return `${m[3]}-${mon}-${yy}`;
 }
+
+/** Short code for header (Crew B → B, Night → Night). */
+export function shiftShortCode(label: string): string {
+  const s = String(label || "").trim();
+  if (!s) return "";
+  const crew = s.match(/\bcrew\s*([A-Za-z0-9]+)\b/i);
+  if (crew?.[1]) return crew[1].toUpperCase();
+  if (s.length <= 4) return s.toUpperCase();
+  return s;
+}
+
+/** Day/Night (or DWS) for Hadir header third cell. */
+export function resolvePeriodLabel(payload: {
+  shift_period?: string;
+  current_shift_label?: string;
+  next_shift_label?: string;
+}): string {
+  const p = String(payload.shift_period || "").trim();
+  if (p) return p;
+  const blob = `${payload.current_shift_label || ""} ${payload.next_shift_label || ""}`;
+  if (/night/i.test(blob)) return "Night";
+  if (/day/i.test(blob)) return "Day";
+  return "";
+}

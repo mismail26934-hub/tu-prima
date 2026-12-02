@@ -4533,6 +4533,14 @@ html[data-theme='light'] .job-priority-pill--custom {
   color: #c45c26;
 }
 
+.handover-crew-group--now {
+  border-left-color: #0f766e;
+}
+
+.handover-crew-group--now .handover-crew-group-title {
+  color: #0f766e;
+}
+
 .handover-crew-group--next {
   border-left-color: #2f6fed;
 }

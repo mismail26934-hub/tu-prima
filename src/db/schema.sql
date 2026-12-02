@@ -188,6 +188,7 @@ CREATE TABLE IF NOT EXISTS job_handovers (
   handover_text              TEXT,
   plan_technician_ids        TEXT,
   next_crew_technician_ids   TEXT,
+  now_crew_technician_ids    TEXT,
   prev_mp_technician_ids     TEXT,
   header_shift_code          VARCHAR(64)  NOT NULL DEFAULT '',
   header_next_shift_code     VARCHAR(64)  NOT NULL DEFAULT '',

@@ -64,12 +64,10 @@ import {
   formatHandoverDate,
   normalizeShiftDateTime,
   nowDatetimeLocal,
-  toDatetimeLocalValue,
-} from "@/lib/handover-form-format";
-import {
   resolvePeriodLabel,
   shiftShortCode,
-} from "@/lib/handover-form-data";
+  toDatetimeLocalValue,
+} from "@/lib/handover-form-format";
 import { useAssignStore } from "@/store/assignStore";
 import { useJobFormStore } from "@/store/jobFormStore";
 import { useTechnicianBoardStore } from "@/store/technicianBoardStore";
@@ -361,6 +359,7 @@ type Modal =
   | { type: "handover-form"; job: JobWithDetails }
   | { type: "handover-plan-mp"; job: JobWithDetails }
   | { type: "handover-next-crew"; job: JobWithDetails }
+  | { type: "handover-now-crew"; job: JobWithDetails }
   | { type: "handover-prev-mp"; job: JobWithDetails }
   | {
       type: "handover-pick-steps";
@@ -387,12 +386,38 @@ type HandoverFormDraft = {
   handover_text: string;
   plan_technician_ids: string[];
   next_crew_technician_ids: string[];
+  now_crew_technician_ids: string[];
   prev_mp_technician_ids: string[];
   header_shift_code: string;
   header_next_shift_code: string;
   header_period: string;
   done: boolean;
 };
+
+/** Select value for Now/Next Shift from master shift (short code when possible). */
+function handoverShiftSelectValue(s: Pick<Shift, "name" | "code">): string {
+  const label = String(s.name || s.code || "").trim();
+  return shiftShortCode(label) || label;
+}
+
+/** Map a stored/default label onto a master-shift select value. */
+function matchHandoverShiftSelectValue(raw: string, shifts: Shift[]): string {
+  const v = String(raw || "").trim();
+  if (!v) return "";
+  const short = shiftShortCode(v) || v;
+  const found = shifts.find((s) => {
+    const opt = handoverShiftSelectValue(s);
+    const name = String(s.name || "").trim();
+    const code = String(s.code || "").trim();
+    return (
+      opt.toLowerCase() === short.toLowerCase() ||
+      opt.toLowerCase() === v.toLowerCase() ||
+      name.toLowerCase() === v.toLowerCase() ||
+      code.toLowerCase() === v.toLowerCase()
+    );
+  });
+  return found ? handoverShiftSelectValue(found) : short;
+}
 
 function activeNavForModal(modal: Modal): string | null {
   if (!modal) return null;
@@ -444,6 +469,7 @@ function activeNavForModal(modal: Modal): string | null {
     case "handover-form":
     case "handover-plan-mp":
     case "handover-next-crew":
+    case "handover-now-crew":
     case "handover-prev-mp":
     case "handover-pick-steps":
     case "handover-to":
@@ -1298,6 +1324,11 @@ export default function HomePage() {
   const [nextCrewPage, setNextCrewPage] = useState(1);
   /** Staging selection while Next Crew modal is open. */
   const [nextCrewStagingIds, setNextCrewStagingIds] = useState<string[]>([]);
+  const [nowCrewDraft, setNowCrewDraft] = useState("");
+  const [nowCrewQuery, setNowCrewQuery] = useState("");
+  const [nowCrewPage, setNowCrewPage] = useState(1);
+  /** Staging selection while Now Crew modal is open. */
+  const [nowCrewStagingIds, setNowCrewStagingIds] = useState<string[]>([]);
   const [prevMpDraft, setPrevMpDraft] = useState("");
   const [prevMpQuery, setPrevMpQuery] = useState("");
   const [prevMpPage, setPrevMpPage] = useState(1);
@@ -1356,6 +1387,7 @@ export default function HomePage() {
         modal?.type === "handover-form-export" ||
         modal?.type === "handover-plan-mp" ||
         modal?.type === "handover-next-crew" ||
+        modal?.type === "handover-now-crew" ||
         modal?.type === "handover-prev-mp" ||
         modal?.type === "handover-pick-steps" ||
         modal?.type === "handover-to"));
@@ -1472,9 +1504,15 @@ export default function HomePage() {
     useCustomers(true, canCustomerRead && customersModalOpen);
   const shiftsForUserForm =
     usersModalOpen && userLevel === "superuser";
+  const needShiftsForHandoverHeader =
+    modal?.type === "handover-form" ||
+    modal?.type === "handover-form-export" ||
+    Boolean(handoverFormEditor);
   const { data: masterShiftsRes, isLoading: shiftsMasterLoading } = useShifts(
-    true,
-    (canShiftRead && shiftsModalOpen) || shiftsForUserForm
+    Boolean(shiftsModalOpen || shiftsForUserForm),
+    (canShiftRead && shiftsModalOpen) ||
+      shiftsForUserForm ||
+      (isLoggedIn && needShiftsForHandoverHeader)
   );
   const catalogPriorities =
     activePrioritiesRes?.priorities?.length
@@ -1484,6 +1522,18 @@ export default function HomePage() {
   const catalogCustomers = activeCustomersRes?.customers || [];
   const masterCustomers = masterCustomersRes?.customers || [];
   const masterShifts = masterShiftsRes?.shifts || [];
+  const handoverShiftSelectOptions = useMemo(() => {
+    const active = masterShifts.filter((s) => s.active === "1");
+    const byValue = new Map<string, { value: string; label: string }>();
+    for (const s of active) {
+      const value = handoverShiftSelectValue(s);
+      if (!value || byValue.has(value)) continue;
+      byValue.set(value, { value, label: String(s.name || s.code || value) });
+    }
+    return [...byValue.values()].sort((a, b) =>
+      a.label.localeCompare(b.label, "id")
+    );
+  }, [masterShifts]);
   const masterTemplates = masterTemplatesRes?.templates || [];
   const { data: appUsers = [], isLoading: usersLoading } = useUsers(
     usersModalOpen && userLevel === "superuser"
@@ -2786,6 +2836,26 @@ export default function HomePage() {
     return found.name || found.code || id;
   }
 
+  function handoverShiftSelectOptionNodes(rawValue: string) {
+    const selected = matchHandoverShiftSelectValue(rawValue, masterShifts);
+    const hasSelected = handoverShiftSelectOptions.some(
+      (o) => o.value === selected
+    );
+    return (
+      <>
+        <option value="">—</option>
+        {selected && !hasSelected ? (
+          <option value={selected}>{selected}</option>
+        ) : null}
+        {handoverShiftSelectOptions.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </>
+    );
+  }
+
   async function saveUser() {
     if (modal?.type !== "user-form") return;
     if (!userForm.username.trim()) return;
@@ -3200,6 +3270,7 @@ export default function HomePage() {
     handover_text: string;
     plan_technician_ids: string[];
     next_crew_technician_ids: string[];
+    now_crew_technician_ids: string[];
     prev_mp_technician_ids: string[];
     header_shift_code?: string;
     header_next_shift_code?: string;
@@ -4003,6 +4074,12 @@ export default function HomePage() {
     setNextCrewPage(1);
   }
 
+  function resetNowCrewPicker() {
+    setNowCrewDraft("");
+    setNowCrewQuery("");
+    setNowCrewPage(1);
+  }
+
   function resetPrevMpPicker() {
     setPrevMpDraft("");
     setPrevMpQuery("");
@@ -4075,6 +4152,27 @@ export default function HomePage() {
     reopenHandoverFormModal(job);
   }
 
+  function openNowCrewPicker(job: JobWithDetails) {
+    resetNowCrewPicker();
+    setNowCrewStagingIds([
+      ...(handoverFormEditor?.draft.now_crew_technician_ids || []),
+    ]);
+    setModal({ type: "handover-now-crew", job });
+  }
+
+  function applyNowCrewPicker(job: JobWithDetails) {
+    patchHandoverFormDraft({
+      now_crew_technician_ids: [...nowCrewStagingIds],
+    });
+    setNowCrewStagingIds([]);
+    reopenHandoverFormModal(job);
+  }
+
+  function cancelNowCrewPicker(job: JobWithDetails) {
+    setNowCrewStagingIds([]);
+    reopenHandoverFormModal(job);
+  }
+
   function openPrevMpPicker(job: JobWithDetails) {
     resetPrevMpPicker();
     setPrevMpStagingIds([
@@ -4103,8 +4201,10 @@ export default function HomePage() {
     const from = currentHandoverFrom();
     resetPlanMpPicker();
     resetNextCrewPicker();
+    resetNowCrewPicker();
     resetPrevMpPicker();
     setHandoverFormFromMaster(Boolean(opts?.fromMaster));
+    const foremanCrew = crewIdsUnderForeman(job, data?.technicians || []);
     setHandoverFormEditor({
       jobId: job.id,
       mode: "create",
@@ -4121,10 +4221,8 @@ export default function HomePage() {
         progress_text: "",
         handover_text: "",
         plan_technician_ids: [],
-        next_crew_technician_ids: crewIdsUnderForeman(
-          job,
-          data?.technicians || []
-        ),
+        next_crew_technician_ids: foremanCrew,
+        now_crew_technician_ids: foremanCrew,
         prev_mp_technician_ids: assigneeIdsFromJob(job),
         header_shift_code: shiftShortCode(
           handoverShiftLabelByUserId[from.from_user_id] || ""
@@ -4145,9 +4243,12 @@ export default function HomePage() {
     const server = (job.handovers || []).find((h) => h.id === row.id);
     resetPlanMpPicker();
     resetNextCrewPicker();
+    resetNowCrewPicker();
     resetPrevMpPicker();
     setHandoverFormFromMaster(Boolean(opts?.fromMaster));
+    const foremanCrew = crewIdsUnderForeman(job, data?.technicians || []);
     const savedNext = server?.next_crew_technician_ids || [];
+    const savedNow = server?.now_crew_technician_ids || [];
     const savedPrev = server?.prev_mp_technician_ids || [];
     const fromShift =
       server?.from_shift_name ||
@@ -4176,7 +4277,8 @@ export default function HomePage() {
         plan_technician_ids: server?.plan_technician_ids || [],
         next_crew_technician_ids: savedNext.length
           ? savedNext
-          : crewIdsUnderForeman(job, data?.technicians || []),
+          : foremanCrew,
+        now_crew_technician_ids: savedNow.length ? savedNow : foremanCrew,
         prev_mp_technician_ids: savedPrev.length
           ? savedPrev
           : assigneeIdsFromJob(job),
@@ -4280,6 +4382,7 @@ export default function HomePage() {
         handover_text: draft.handover_text,
         plan_technician_ids: draft.plan_technician_ids,
         next_crew_technician_ids: draft.next_crew_technician_ids,
+        now_crew_technician_ids: draft.now_crew_technician_ids,
         prev_mp_technician_ids: draft.prev_mp_technician_ids,
         header_shift_code: draft.header_shift_code,
         header_next_shift_code: draft.header_next_shift_code,
@@ -4612,10 +4715,11 @@ export default function HomePage() {
     status: "all",
     page: 1,
     limit: 500,
-    q: nextCrewQuery || prevMpQuery,
+    q: nextCrewQuery || nowCrewQuery || prevMpQuery,
     enabled:
       isLoggedIn &&
       (modal?.type === "handover-next-crew" ||
+        modal?.type === "handover-now-crew" ||
         modal?.type === "handover-prev-mp" ||
         handoverFormEditor != null),
   });
@@ -4932,6 +5036,130 @@ export default function HomePage() {
     return ids.map((id) => byId.get(id) || id).join(", ");
   }, [
     handoverFormEditor?.draft.next_crew_technician_ids,
+    data?.technicians,
+    nextCrewPoolQuery.data,
+  ]);
+
+  const nowCrewSelectedIds =
+    modal?.type === "handover-now-crew"
+      ? nowCrewStagingIds
+      : handoverFormEditor?.draft.now_crew_technician_ids || [];
+
+  const nowCrewSelectableTechs = useMemo(() => {
+    type NowCrewTech = {
+      id: string;
+      name: string;
+      sn: string;
+      superior_user_id: string;
+    };
+    const map = new Map<string, NowCrewTech>();
+    const job =
+      modal?.type === "handover-now-crew"
+        ? modal.job
+        : handoverFormEditor
+          ? (data?.jobs || []).find((j) => j.id === handoverFormEditor.jobId) ||
+            null
+          : null;
+    const foreman = job
+      ? String(job.delegated_to_user_id || "").trim() ||
+        String(job.assigned_by_user_id || "").trim()
+      : "";
+    for (const t of nextCrewPoolQuery.data?.items || []) {
+      map.set(t.id, {
+        id: t.id,
+        name: t.name,
+        sn: String(t.sn || ""),
+        superior_user_id: String(t.superior_user_id || ""),
+      });
+    }
+    for (const t of data?.technicians || []) {
+      if (!map.has(t.id)) {
+        map.set(t.id, {
+          id: t.id,
+          name: t.name,
+          sn: String(t.sn || ""),
+          superior_user_id: String(t.superior_user_id || ""),
+        });
+      }
+    }
+    for (const id of nowCrewSelectedIds) {
+      if (!map.has(id)) {
+        map.set(id, { id, name: id, sn: "", superior_user_id: "" });
+      }
+    }
+    const q = nowCrewQuery.trim().toLowerCase();
+    const checkedOrder = new Map(nowCrewSelectedIds.map((id, i) => [id, i]));
+    const rank = (t: NowCrewTech) => {
+      if (checkedOrder.has(t.id)) return 0;
+      if (foreman && t.superior_user_id === foreman) return 1;
+      return 2;
+    };
+    return [...map.values()]
+      .filter(
+        (t) =>
+          nowCrewSelectedIds.includes(t.id) ||
+          !foreman ||
+          t.superior_user_id === foreman ||
+          (nextCrewPoolQuery.data?.items || []).some((x) => x.id === t.id)
+      )
+      .filter(
+        (t) =>
+          !q ||
+          t.name.toLowerCase().includes(q) ||
+          t.sn.toLowerCase().includes(q)
+      )
+      .sort((a, b) => {
+        const ra = rank(a);
+        const rb = rank(b);
+        if (ra !== rb) return ra - rb;
+        if (ra === 0) {
+          return (checkedOrder.get(a.id) ?? 0) - (checkedOrder.get(b.id) ?? 0);
+        }
+        return a.name.localeCompare(b.name, "id");
+      });
+  }, [
+    nextCrewPoolQuery.data,
+    nowCrewSelectedIds,
+    nowCrewQuery,
+    data?.technicians,
+    data?.jobs,
+    modal,
+    handoverFormEditor,
+  ]);
+
+  useEffect(() => {
+    setNowCrewPage(1);
+  }, [nowCrewQuery]);
+
+  useEffect(() => {
+    const totalPages = Math.max(
+      1,
+      Math.ceil(nowCrewSelectableTechs.length / TECH_PAGE_SIZE)
+    );
+    setNowCrewPage((p) => (p > totalPages ? totalPages : p));
+  }, [nowCrewSelectableTechs.length, TECH_PAGE_SIZE]);
+
+  const nowCrewTotalPages = Math.max(
+    1,
+    Math.ceil(nowCrewSelectableTechs.length / TECH_PAGE_SIZE)
+  );
+  const nowCrewPageSafe = Math.min(nowCrewPage, nowCrewTotalPages);
+  const pagedNowCrewTechs = nowCrewSelectableTechs.slice(
+    (nowCrewPageSafe - 1) * TECH_PAGE_SIZE,
+    nowCrewPageSafe * TECH_PAGE_SIZE
+  );
+
+  const nowCrewDraftSummary = useMemo(() => {
+    const ids = handoverFormEditor?.draft.now_crew_technician_ids || [];
+    if (!ids.length) return "";
+    const byId = new Map<string, string>();
+    for (const t of data?.technicians || []) byId.set(t.id, t.name);
+    for (const t of nextCrewPoolQuery.data?.items || []) {
+      if (!byId.has(t.id)) byId.set(t.id, t.name);
+    }
+    return ids.map((id) => byId.get(id) || id).join(", ");
+  }, [
+    handoverFormEditor?.draft.now_crew_technician_ids,
     data?.technicians,
     nextCrewPoolQuery.data,
   ]);
@@ -5762,6 +5990,7 @@ export default function HomePage() {
       handover_text: h.handover_text || "",
       plan_technician_ids: h.plan_technician_ids || [],
       next_crew_technician_ids: h.next_crew_technician_ids || [],
+      now_crew_technician_ids: h.now_crew_technician_ids || [],
       prev_mp_technician_ids: h.prev_mp_technician_ids || [],
       header_shift_code: h.header_shift_code || "",
       header_next_shift_code: h.header_next_shift_code || "",
@@ -8230,15 +8459,18 @@ export default function HomePage() {
               <div className="handover-export-header-grid">
                 <label>
                   {t("handoverForm.currentShift")}
-                  <input
-                    type="text"
-                    value={handoverFormShiftCode}
+                  <select
+                    value={matchHandoverShiftSelectValue(
+                      handoverFormShiftCode,
+                      masterShifts
+                    )}
                     disabled={busy || handoverFormHeaderLoading}
-                    placeholder="B"
                     onChange={(e) =>
                       setHandoverFormShiftCode(e.target.value)
                     }
-                  />
+                  >
+                    {handoverShiftSelectOptionNodes(handoverFormShiftCode)}
+                  </select>
                 </label>
                 <label>
                   {t("handoverForm.date")}
@@ -8272,15 +8504,18 @@ export default function HomePage() {
               </div>
               <label>
                 {t("handoverForm.nextShift")}
-                <input
-                  type="text"
-                  value={handoverFormNextShiftCode}
+                <select
+                  value={matchHandoverShiftSelectValue(
+                    handoverFormNextShiftCode,
+                    masterShifts
+                  )}
                   disabled={busy || handoverFormHeaderLoading}
-                  placeholder="A"
                   onChange={(e) =>
                     setHandoverFormNextShiftCode(e.target.value)
                   }
-                />
+                >
+                  {handoverShiftSelectOptionNodes(handoverFormNextShiftCode)}
+                </select>
               </label>
               <div className="actions">
                 <button
@@ -8386,17 +8621,22 @@ export default function HomePage() {
                 <div className="handover-export-header-grid">
                   <label>
                     {t("job.headerShiftCode")}
-                    <input
-                      type="text"
-                      value={handoverFormEditor.draft.header_shift_code}
+                    <select
+                      value={matchHandoverShiftSelectValue(
+                        handoverFormEditor.draft.header_shift_code,
+                        masterShifts
+                      )}
                       disabled={busy}
-                      placeholder="B"
                       onChange={(e) =>
                         patchHandoverFormDraft({
                           header_shift_code: e.target.value,
                         })
                       }
-                    />
+                    >
+                      {handoverShiftSelectOptionNodes(
+                        handoverFormEditor.draft.header_shift_code
+                      )}
+                    </select>
                   </label>
                   <label>
                     {t("job.headerPeriod")}
@@ -8419,17 +8659,22 @@ export default function HomePage() {
                   </label>
                   <label>
                     {t("job.headerNextShiftCode")}
-                    <input
-                      type="text"
-                      value={handoverFormEditor.draft.header_next_shift_code}
+                    <select
+                      value={matchHandoverShiftSelectValue(
+                        handoverFormEditor.draft.header_next_shift_code,
+                        masterShifts
+                      )}
                       disabled={busy}
-                      placeholder="A"
                       onChange={(e) =>
                         patchHandoverFormDraft({
                           header_next_shift_code: e.target.value,
                         })
                       }
-                    />
+                    >
+                      {handoverShiftSelectOptionNodes(
+                        handoverFormEditor.draft.header_next_shift_code
+                      )}
+                    </select>
                   </label>
                 </div>
               </section>
@@ -8515,6 +8760,35 @@ export default function HomePage() {
                       "{n}",
                       String(
                         handoverFormEditor.draft.prev_mp_technician_ids.length
+                      )
+                    )}
+                  </p>
+                </section>
+                <section className="handover-crew-group handover-crew-group--now">
+                  <div className="handover-report-label-row">
+                    <span className="handover-crew-group-title">
+                      {t("job.nowCrew")}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      disabled={busy}
+                      onClick={() => openNowCrewPicker(modal.job)}
+                    >
+                      {t("job.nowCrewPick")}
+                    </button>
+                  </div>
+                  <p className="step-hint" style={{ margin: "4px 0 6px" }}>
+                    {t("job.nowCrewHint")}
+                  </p>
+                  <p className="handover-plan-mp-summary">
+                    {nowCrewDraftSummary || t("job.nowCrewNone")}
+                  </p>
+                  <p className="step-hint" style={{ margin: "4px 0 0" }}>
+                    {t("job.nowCrewSelected").replace(
+                      "{n}",
+                      String(
+                        handoverFormEditor.draft.now_crew_technician_ids.length
                       )
                     )}
                   </p>
@@ -8812,6 +9086,189 @@ export default function HomePage() {
                   onClick={() => applyPrevMpPicker(modal.job)}
                 >
                   {t("job.prevMpApply")}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {modal?.type === "handover-now-crew" && (
+        <div
+          className="modal-backdrop"
+          onClick={() => cancelNowCrewPicker(modal.job)}
+        >
+          <div
+            className="modal modal-wide modal-handover-plan-mp"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="handover-now-crew-title"
+          >
+            <div className="modal-header">
+              <h3 id="handover-now-crew-title">{t("job.nowCrewTitle")}</h3>
+            </div>
+            <p style={{ color: "var(--muted)", marginTop: 0 }}>
+              {modal.job.title} — {modal.job.unit}
+            </p>
+            <p className="step-hint" style={{ margin: "0 0 10px" }}>
+              {t("job.nowCrewHint")}
+            </p>
+            <div className="form">
+              <label>
+                Cari teknisi
+                <div
+                  className="panel-search-row"
+                  style={{ justifyContent: "stretch", marginTop: 4 }}
+                >
+                  <div className="search-pair">
+                    <input
+                      className="panel-search"
+                      style={{ maxWidth: "none" }}
+                      type="search"
+                      value={nowCrewDraft}
+                      disabled={busy}
+                      placeholder={t("job.nowCrewSearch")}
+                      autoFocus
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        setNowCrewDraft(v);
+                        if (!v.trim()) {
+                          setNowCrewQuery("");
+                          setNowCrewPage(1);
+                        }
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          setNowCrewQuery(nowCrewDraft.trim());
+                          setNowCrewPage(1);
+                        }
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="btn"
+                      aria-label="Cari"
+                      disabled={busy}
+                      onClick={() => {
+                        setNowCrewQuery(nowCrewDraft.trim());
+                        setNowCrewPage(1);
+                      }}
+                    >
+                      <SearchIcon />
+                    </button>
+                  </div>
+                  {nowCrewQuery ? (
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={busy}
+                      onClick={() => {
+                        setNowCrewDraft("");
+                        setNowCrewQuery("");
+                        setNowCrewPage(1);
+                      }}
+                    >
+                      Reset
+                    </button>
+                  ) : null}
+                </div>
+              </label>
+              <div className="check-list check-list-paged handover-plan-mp-list">
+                {nextCrewPoolQuery.isLoading &&
+                  nowCrewSelectableTechs.length === 0 && (
+                    <span className="step-hint">Memuat...</span>
+                  )}
+                {!nextCrewPoolQuery.isLoading &&
+                  nowCrewSelectableTechs.length === 0 && (
+                    <span className="step-hint">
+                      {nowCrewQuery
+                        ? t("job.nowCrewNoMatch")
+                        : t("job.nowCrewEmpty")}
+                    </span>
+                  )}
+                {pagedNowCrewTechs.map((tech) => {
+                  const checked = nowCrewStagingIds.includes(tech.id);
+                  return (
+                    <label key={tech.id} className="check-item">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        disabled={busy}
+                        onChange={() => {
+                          setNowCrewStagingIds((prev) =>
+                            checked
+                              ? prev.filter((id) => id !== tech.id)
+                              : [...prev, tech.id]
+                          );
+                        }}
+                      />
+                      <span>
+                        {tech.name}
+                        {tech.sn ? (
+                          <span style={{ color: "var(--muted)" }}>
+                            {" "}
+                            — {tech.sn}
+                          </span>
+                        ) : null}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+              {nowCrewSelectableTechs.length > TECH_PAGE_SIZE ? (
+                <Pager
+                  page={nowCrewPageSafe}
+                  totalPages={nowCrewTotalPages}
+                  onChange={setNowCrewPage}
+                />
+              ) : null}
+              <p className="step-hint" style={{ margin: "6px 0 0" }}>
+                {t("job.nowCrewSelected").replace(
+                  "{n}",
+                  String(nowCrewStagingIds.length)
+                )}
+              </p>
+              <div className="actions">
+                <button
+                  className="btn"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => cancelNowCrewPicker(modal.job)}
+                >
+                  Batal
+                </button>
+                <button
+                  className="btn"
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    setNowCrewStagingIds(
+                      crewIdsUnderForeman(modal.job, [
+                        ...(data?.technicians || []),
+                        ...(nextCrewPoolQuery.data?.items || []),
+                      ])
+                    )
+                  }
+                >
+                  {t("job.nowCrewFromForeman")}
+                </button>
+                <button
+                  className="btn"
+                  type="button"
+                  disabled={busy || nowCrewStagingIds.length === 0}
+                  onClick={() => setNowCrewStagingIds([])}
+                >
+                  {t("job.nowCrewClear")}
+                </button>
+                <button
+                  className="btn btn-primary"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => applyNowCrewPicker(modal.job)}
+                >
+                  {t("job.nowCrewApply")}
                 </button>
               </div>
             </div>

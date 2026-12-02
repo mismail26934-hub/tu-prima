@@ -26,6 +26,9 @@ export async function PATCH(
     )
       ? body.next_crew_technician_ids.map(String).filter(Boolean)
       : undefined;
+    const now_crew_technician_ids = Array.isArray(body.now_crew_technician_ids)
+      ? body.now_crew_technician_ids.map(String).filter(Boolean)
+      : undefined;
     const prev_mp_technician_ids = Array.isArray(body.prev_mp_technician_ids)
       ? body.prev_mp_technician_ids.map(String).filter(Boolean)
       : undefined;
@@ -44,6 +47,7 @@ export async function PATCH(
         body.handover_text != null ? String(body.handover_text) : undefined,
       plan_technician_ids,
       next_crew_technician_ids,
+      now_crew_technician_ids,
       prev_mp_technician_ids,
       header_shift_code:
         body.header_shift_code != null

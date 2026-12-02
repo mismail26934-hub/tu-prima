@@ -39,6 +39,7 @@ export type MasterHandoverLocalRow = {
   handover_text: string;
   plan_technician_ids: string[];
   next_crew_technician_ids: string[];
+  now_crew_technician_ids: string[];
   prev_mp_technician_ids: string[];
   header_shift_code?: string;
   header_next_shift_code?: string;
@@ -301,6 +302,7 @@ export function MasterHandoverTable({
                   handover_text: h.handover_text || "",
                   plan_technician_ids: h.plan_technician_ids || [],
                   next_crew_technician_ids: h.next_crew_technician_ids || [],
+                  now_crew_technician_ids: h.now_crew_technician_ids || [],
                   prev_mp_technician_ids: h.prev_mp_technician_ids || [],
                   header_shift_code: h.header_shift_code || "",
                   header_next_shift_code: h.header_next_shift_code || "",

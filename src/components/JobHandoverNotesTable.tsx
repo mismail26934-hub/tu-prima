@@ -41,6 +41,7 @@ export type JobHandoverNoteRow = {
   handover_text: string;
   plan_technician_ids: string[];
   next_crew_technician_ids: string[];
+  now_crew_technician_ids: string[];
   prev_mp_technician_ids: string[];
   header_shift_code?: string;
   header_next_shift_code?: string;

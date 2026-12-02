@@ -1553,6 +1553,9 @@ export function applyOptimisticMutation(
       next_crew_technician_ids: Array.isArray(body.next_crew_technician_ids)
         ? body.next_crew_technician_ids.map(String).filter(Boolean)
         : [],
+      now_crew_technician_ids: Array.isArray(body.now_crew_technician_ids)
+        ? body.now_crew_technician_ids.map(String).filter(Boolean)
+        : [],
       prev_mp_technician_ids: Array.isArray(body.prev_mp_technician_ids)
         ? body.prev_mp_technician_ids.map(String).filter(Boolean)
         : [],
@@ -1634,6 +1637,11 @@ export function applyOptimisticMutation(
                   )
                     ? body.next_crew_technician_ids.map(String).filter(Boolean)
                     : h.next_crew_technician_ids || [],
+                  now_crew_technician_ids: Array.isArray(
+                    body.now_crew_technician_ids
+                  )
+                    ? body.now_crew_technician_ids.map(String).filter(Boolean)
+                    : h.now_crew_technician_ids || [],
                   prev_mp_technician_ids: Array.isArray(
                     body.prev_mp_technician_ids
                   )
@@ -1709,6 +1717,11 @@ export function applyOptimisticMutation(
                 )
                   ? body.next_crew_technician_ids.map(String).filter(Boolean)
                   : h.next_crew_technician_ids || [],
+                now_crew_technician_ids: Array.isArray(
+                  body.now_crew_technician_ids
+                )
+                  ? body.now_crew_technician_ids.map(String).filter(Boolean)
+                  : h.now_crew_technician_ids || [],
                 prev_mp_technician_ids: Array.isArray(
                   body.prev_mp_technician_ids
                 )

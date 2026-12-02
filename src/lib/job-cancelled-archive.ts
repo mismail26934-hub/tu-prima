@@ -328,6 +328,7 @@ function mapHandoverRow(r: Row): JobHandover {
     handover_text: String(r.handover_text || ""),
     plan_technician_ids: parseTechIdList(r.plan_technician_ids),
     next_crew_technician_ids: parseTechIdList(r.next_crew_technician_ids),
+    now_crew_technician_ids: parseTechIdList(r.now_crew_technician_ids),
     prev_mp_technician_ids: parseTechIdList(r.prev_mp_technician_ids),
     header_shift_code: String(r.header_shift_code || "").trim(),
     header_next_shift_code: String(r.header_next_shift_code || "").trim(),

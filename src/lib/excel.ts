@@ -648,6 +648,7 @@ function mapHandover(r: Row): JobHandover {
     next_crew_technician_ids: parsePlanTechnicianIds(
       r.next_crew_technician_ids
     ),
+    now_crew_technician_ids: parsePlanTechnicianIds(r.now_crew_technician_ids),
     prev_mp_technician_ids: parsePlanTechnicianIds(r.prev_mp_technician_ids),
     header_shift_code: String(r.header_shift_code || "").trim(),
     header_next_shift_code: String(r.header_next_shift_code || "").trim(),
@@ -869,6 +870,9 @@ function handoverToRow(h: JobHandover): Row {
     next_crew_technician_ids: serializePlanTechnicianIds(
       h.next_crew_technician_ids
     ),
+    now_crew_technician_ids: serializePlanTechnicianIds(
+      h.now_crew_technician_ids
+    ),
     prev_mp_technician_ids: serializePlanTechnicianIds(h.prev_mp_technician_ids),
     header_shift_code: String(h.header_shift_code || "").trim(),
     header_next_shift_code: String(h.header_next_shift_code || "").trim(),
@@ -999,6 +1003,7 @@ const HANDOVER_HEADERS = [
   "handover_text",
   "plan_technician_ids",
   "next_crew_technician_ids",
+  "now_crew_technician_ids",
   "prev_mp_technician_ids",
   "header_shift_code",
   "header_next_shift_code",
@@ -2404,6 +2409,7 @@ export async function createJobHandover(input: {
   handover_text?: string;
   plan_technician_ids?: string[];
   next_crew_technician_ids?: string[];
+  now_crew_technician_ids?: string[];
   prev_mp_technician_ids?: string[];
   header_shift_code?: string;
   header_next_shift_code?: string;
@@ -2442,6 +2448,13 @@ export async function createJobHandover(input: {
       techs,
       input.next_crew_technician_ids !== undefined
         ? input.next_crew_technician_ids
+        : null
+    );
+    const now_crew_technician_ids = nextCrewIdsForJob(
+      job,
+      techs,
+      input.now_crew_technician_ids !== undefined
+        ? input.now_crew_technician_ids
         : null
     );
     const prev_mp_technician_ids = prevMpIdsForJob(
@@ -2510,6 +2523,7 @@ export async function createJobHandover(input: {
       handover_text,
       plan_technician_ids,
       next_crew_technician_ids,
+      now_crew_technician_ids,
       prev_mp_technician_ids,
       header_shift_code,
       header_next_shift_code,
@@ -2577,6 +2591,7 @@ export async function updateJobHandover(
     handover_text?: string;
     plan_technician_ids?: string[];
     next_crew_technician_ids?: string[];
+    now_crew_technician_ids?: string[];
     prev_mp_technician_ids?: string[];
     header_shift_code?: string;
     header_next_shift_code?: string;
@@ -2607,6 +2622,7 @@ export async function updateJobHandover(
       ...row,
       plan_technician_ids: [...(row.plan_technician_ids || [])],
       next_crew_technician_ids: [...(row.next_crew_technician_ids || [])],
+      now_crew_technician_ids: [...(row.now_crew_technician_ids || [])],
       prev_mp_technician_ids: [...(row.prev_mp_technician_ids || [])],
     };
 
@@ -2642,6 +2658,13 @@ export async function updateJobHandover(
       techs,
       input.next_crew_technician_ids !== undefined
         ? input.next_crew_technician_ids
+        : null
+    );
+    row.now_crew_technician_ids = nextCrewIdsForJob(
+      job,
+      techs,
+      input.now_crew_technician_ids !== undefined
+        ? input.now_crew_technician_ids
         : null
     );
     if (input.prev_mp_technician_ids !== undefined) {

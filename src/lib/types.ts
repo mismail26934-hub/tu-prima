@@ -304,15 +304,22 @@ export interface JobHandover {
   /** Planned manpower technician ids for next shift (subset of next crew). */
   plan_technician_ids: string[];
   /**
-   * Snapshot of full next-shift crew under the controlling foreman
-   * (Delegasi || Penugas) at handover save time.
+   * Snapshot of Next Crew technician ids at handover save time.
    */
   next_crew_technician_ids: string[];
+  /**
+   * Snapshot of Now Crew (current-shift technicians under foreman)
+   * at handover save time.
+   */
+  now_crew_technician_ids: string[];
   /** Snapshot of previous manpower technician ids at handover save time. */
   prev_mp_technician_ids: string[];
-  /** Hadir header shift code (e.g. B) — editable on Hand Over Form. */
+  /**
+   * Now Shift code for Hadir header (e.g. B) — editable on Hand Over Form
+   * and persisted on the handover row.
+   */
   header_shift_code: string;
-  /** Next Crew header shift code (e.g. A). */
+  /** Shift code shown on the Next Crew panel header (e.g. A). */
   header_next_shift_code: string;
   /** Hadir header period (Day / Night). */
   header_period: string;

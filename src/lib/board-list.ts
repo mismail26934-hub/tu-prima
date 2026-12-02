@@ -251,6 +251,9 @@ function mapHandoverRow(r: mysql.RowDataPacket): JobHandover {
     next_crew_technician_ids: parsePlanTechnicianIdsLocal(
       r.next_crew_technician_ids
     ),
+    now_crew_technician_ids: parsePlanTechnicianIdsLocal(
+      r.now_crew_technician_ids
+    ),
     prev_mp_technician_ids: parsePlanTechnicianIdsLocal(
       r.prev_mp_technician_ids
     ),

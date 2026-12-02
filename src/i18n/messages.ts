@@ -354,7 +354,7 @@ const id = {
   'job.handoverFormExport': 'Export Hand Over Form',
   'master.handoverTitle': 'Master Handover',
   'master.handoverHint':
-    'Daftar job aktif (belum completed). Unit No dari job; Unit in dari Arrived Date. Tambah/Ubah mengisi Catatan handover job tersebut. Cari unit/judul.',
+    'Daftar job aktif (belum completed). Centang job yang akan diexport. Unit No dari job; Unit in dari Arrived Date. Tambah/Ubah mengisi Catatan handover job tersebut. Cari unit/judul.',
   'master.handoverEmpty': 'Tidak ada job aktif.',
   'master.handoverSearch': 'Cari unit / judul…',
   'master.handoverShiftDate': 'Tanggal & waktu shift',
@@ -364,6 +364,10 @@ const id = {
   'master.handoverNeedStart':
     'Job belum bisa diisi handover (status tidak diizinkan).',
   'master.handoverExport': 'Export Form',
+  'master.col.select': 'Pilih',
+  'master.handoverSelectAll': 'Pilih semua di halaman ini',
+  'master.handoverSelected': 'Dipilih: {n}',
+  'master.handoverExportNeedSelect': 'Pilih minimal satu job untuk export',
   'master.col.settings': 'Kolom',
   'master.col.hint':
     'Centang Tampil / Freeze. Panah untuk urutan. Freeze menempel di kiri saat digeser.',
@@ -390,6 +394,8 @@ const id = {
     'Laporan landscape multi-unit + absensi. Est dt = Est Revision jika ada, else Promise.',
   'handoverForm.hintJob':
     'Hanya unit job ini yang diexport (plus absensi crew). Est dt = Est Revision jika ada, else Promise.',
+  'handoverForm.hintJobs':
+    'Hanya job yang dicentang di Master Handover yang diexport (plus absensi crew).',
   'job.description': 'Deskripsi',
   'job.technician': 'Teknisi',
   'job.status': 'Status',
@@ -942,7 +948,7 @@ const en: Record<MessageKey, string> = {
   'job.handoverFormExport': 'Export Hand Over Form',
   'master.handoverTitle': 'Master Handover',
   'master.handoverHint':
-    "Active jobs (not completed). Unit No from the job; Unit in from Arrived Date. Add/Edit fills that job's handover notes. Search by unit/title.",
+    'Active jobs (not completed). Check the jobs to export. Unit No from the job; Unit in from Arrived Date. Add/Edit fills that job\'s handover notes. Search by unit/title.',
   'master.handoverEmpty': 'No active jobs.',
   'master.handoverSearch': 'Search unit / title…',
   'master.handoverShiftDate': 'Shift date & time',
@@ -952,6 +958,10 @@ const en: Record<MessageKey, string> = {
   'master.handoverNeedStart':
     'This job cannot take handover notes (status not allowed).',
   'master.handoverExport': 'Export Form',
+  'master.col.select': 'Select',
+  'master.handoverSelectAll': 'Select all on this page',
+  'master.handoverSelected': 'Selected: {n}',
+  'master.handoverExportNeedSelect': 'Select at least one job to export',
   'master.col.settings': 'Columns',
   'master.col.hint':
     'Toggle Show / Freeze. Use arrows to reorder. Frozen columns stick to the left while scrolling.',
@@ -978,6 +988,8 @@ const en: Record<MessageKey, string> = {
     'Landscape multi-unit report + attendance. Est dt = Est Revision if set, else Promise.',
   'handoverForm.hintJob':
     "Only this job's unit is exported (plus crew attendance). Est dt = Est Revision if set, else Promise.",
+  'handoverForm.hintJobs':
+    'Only jobs checked in Master Handover are exported (plus crew attendance).',
   'job.description': 'Description',
   'job.technician': 'Technician',
   'job.status': 'Status',

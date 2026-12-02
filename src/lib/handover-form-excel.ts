@@ -11,7 +11,7 @@ import {
 } from '@/lib/handover-form-data';
 import { fmtFileStamp } from '@/lib/file-stamp';
 
-const HEADER_FILL = 'FFA8C6E0';
+const HEADER_FILL = 'FFFDBA12';
 const HEADER_FONT = 'FF000000';
 const BODY_FONT = 'FF000000';
 const THIN: Partial<ExcelJS.Borders> = {
@@ -58,7 +58,7 @@ function styleValueCell(cell: ExcelJS.Cell, opts?: { bold?: boolean }) {
   cell.border = THIN;
 }
 
-const CREW_HEADER_FILL = 'FFDCDCDC';
+const CREW_HEADER_FILL = HEADER_FILL;
 
 function styleHeaderCell(cell: ExcelJS.Cell, fillArgb = HEADER_FILL) {
   cell.font = { bold: true, size: 10, color: { argb: HEADER_FONT } };

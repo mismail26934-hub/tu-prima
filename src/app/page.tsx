@@ -74,6 +74,7 @@ import { useAssignStore } from '@/store/assignStore';
 import { useJobFormStore } from '@/store/jobFormStore';
 import { useTechnicianBoardStore } from '@/store/technicianBoardStore';
 import { useJobBoardStore } from '@/store/jobBoardStore';
+import { useMasterHandoverSelectionStore } from '@/store/masterHandoverSelectionStore';
 import {
   useDashboardFiltersStore,
   resolveJobOwnershipFilter,
@@ -1392,8 +1393,13 @@ export default function HomePage() {
   const [handoversMasterQDraft, setHandoversMasterQDraft] = useState('');
   const [handoversMasterPage, setHandoversMasterPage] = useState(1);
   const [handoverFormFromMaster, setHandoverFormFromMaster] = useState(false);
-  /** When set, export includes only this job's unit row. */
-  const [handoverFormExportJobId, setHandoverFormExportJobId] = useState('');
+  const handoversMasterSelectedIds = useMasterHandoverSelectionStore(
+    (s) => s.selectedJobIds
+  );
+  /** When set, export includes only these job unit rows. */
+  const [handoverFormExportJobIds, setHandoverFormExportJobIds] = useState<
+    string[]
+  >([]);
   const [handoverFormEditor, setHandoverFormEditor] = useState<{
     jobId: string;
     mode: 'create' | 'edit';
@@ -1471,6 +1477,7 @@ export default function HomePage() {
     (handoverFormFromMaster &&
       (modal?.type === 'handover-form' ||
         modal?.type === 'handover-form-export' ||
+        modal?.type === 'process-alert' ||
         modal?.type === 'handover-plan-mp' ||
         modal?.type === 'handover-next-crew' ||
         modal?.type === 'handover-now-crew' ||
@@ -3595,6 +3602,14 @@ export default function HomePage() {
     setModal(null);
   }
 
+  function dismissProcessAlert() {
+    if (handoverFormFromMaster) {
+      setModal({ type: 'handovers' });
+      return;
+    }
+    closeModal();
+  }
+
   function visibleStepPhotos(step: JobWithDetails['steps'][0]) {
     return (step.photos || []).filter(
       (p) => !stepPhotoRemoveIds.includes(p.id)
@@ -4066,7 +4081,10 @@ export default function HomePage() {
     setModal({ type: 'handovers' });
   }
 
-  async function loadHandoverFormHeaderDefaults(date: string, jobId?: string) {
+  async function loadHandoverFormHeaderDefaults(
+    date: string,
+    jobIds?: string[]
+  ) {
     const ymd = String(date || '').trim();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return;
     setHandoverFormHeaderLoading(true);
@@ -4075,10 +4093,10 @@ export default function HomePage() {
         date: ymd,
         format: 'json',
       });
-      const scopedJobId = String(
-        jobId ?? handoverFormExportJobId ?? ''
-      ).trim();
-      if (scopedJobId) params.set('job_id', scopedJobId);
+      const scopedJobIds = (jobIds ?? handoverFormExportJobIds)
+        .map((id) => String(id || '').trim())
+        .filter(Boolean);
+      if (scopedJobIds.length) params.set('job_ids', scopedJobIds.join(','));
       const res = await fetch(
         `/api/reports/handover-form?${params.toString()}`,
         { credentials: 'include' }
@@ -4108,22 +4126,29 @@ export default function HomePage() {
   function openHandoverFormExport(opts?: {
     fromMaster?: boolean;
     job?: JobWithDetails;
+    jobIds?: string[];
   }) {
     if (!isLoggedIn) {
       setError(t('nav.exportNeedLogin'));
       return;
     }
     setHandoverFormFromMaster(Boolean(opts?.fromMaster));
-    const jobId = opts?.fromMaster
-      ? ''
-      : String(opts?.job?.id || '').trim();
-    setHandoverFormExportJobId(jobId);
+    const jobIds = opts?.fromMaster
+      ? [...(opts.jobIds || handoversMasterSelectedIds)]
+      : opts?.job?.id
+        ? [String(opts.job.id)]
+        : [];
+    if (opts?.fromMaster && jobIds.length === 0) {
+      setError(t('master.handoverExportNeedSelect'));
+      return;
+    }
+    setHandoverFormExportJobIds(jobIds);
     const ymd = handoverFormDate || new Date().toISOString().slice(0, 10);
     if (!handoverFormDate) {
       setHandoverFormDate(ymd);
     }
     setModal({ type: 'handover-form-export' });
-    void loadHandoverFormHeaderDefaults(ymd, jobId);
+    void loadHandoverFormHeaderDefaults(ymd, jobIds);
   }
 
   function returnFromHandoverForm() {
@@ -4549,8 +4574,8 @@ export default function HomePage() {
       if (handoverFormPeriod.trim()) {
         params.set('shift_period', handoverFormPeriod.trim());
       }
-      if (handoverFormExportJobId.trim()) {
-        params.set('job_id', handoverFormExportJobId.trim());
+      if (handoverFormExportJobIds.length) {
+        params.set('job_ids', handoverFormExportJobIds.join(','));
       }
       const res = await fetch(
         `/api/reports/handover-form?${params.toString()}`,
@@ -7826,7 +7851,9 @@ export default function HomePage() {
         {modal?.type === 'process-alert' && (
           <div
             className='modal-backdrop'
-            onClick={modal.phase === 'loading' ? undefined : closeModal}
+            onClick={
+              modal.phase === 'loading' ? undefined : dismissProcessAlert
+            }
           >
             <div className='modal' onClick={(e) => e.stopPropagation()}>
               <h3>{modal.title}</h3>
@@ -7864,7 +7891,7 @@ export default function HomePage() {
                     <button
                       type='button'
                       className='btn btn-primary'
-                      onClick={closeModal}
+                      onClick={dismissProcessAlert}
                     >
                       OK
                     </button>
@@ -8557,8 +8584,22 @@ export default function HomePage() {
           </>
         )}
 
-        {modal?.type === 'handovers' && (
-          <div className='modal-backdrop master-backdrop' onClick={closeModal}>
+        {(modal?.type === 'handovers' ||
+          (handoverFormFromMaster &&
+            (modal?.type === 'handover-form-export' ||
+              modal?.type === 'process-alert'))) && (
+          <div
+            className='modal-backdrop master-backdrop'
+            onClick={() => {
+              if (
+                modal?.type === 'handover-form-export' ||
+                modal?.type === 'process-alert'
+              ) {
+                return;
+              }
+              closeModal();
+            }}
+          >
             <div
               className='modal master-screen'
               role='dialog'
@@ -8649,11 +8690,31 @@ export default function HomePage() {
                   <CloseIcon />
                   <span className='btn-label'>Tutup</span>
                 </button>
+                <span className='step-hint' style={{ margin: 0, flex: 1 }}>
+                  {t('master.handoverSelected').replace(
+                    '{n}',
+                    String(handoversMasterSelectedIds.length)
+                  )}
+                </span>
                 <button
                   className='btn btn-primary'
                   type='button'
-                  disabled={busy || !handoverFormDate}
-                  onClick={() => openHandoverFormExport({ fromMaster: true })}
+                  disabled={
+                    busy ||
+                    !handoverFormDate ||
+                    handoversMasterSelectedIds.length === 0
+                  }
+                  title={
+                    handoversMasterSelectedIds.length === 0
+                      ? t('master.handoverExportNeedSelect')
+                      : undefined
+                  }
+                  onClick={() =>
+                    openHandoverFormExport({
+                      fromMaster: true,
+                      jobIds: handoversMasterSelectedIds,
+                    })
+                  }
                 >
                   <ExportIcon />
                   <span className='btn-label'>
@@ -8677,9 +8738,11 @@ export default function HomePage() {
             <div className='modal' onClick={(e) => e.stopPropagation()}>
               <h3>{t('handoverForm.title')}</h3>
               <p style={{ color: 'var(--muted)', marginTop: 0 }}>
-                {handoverFormExportJobId
+                {handoverFormExportJobIds.length === 1
                   ? t('handoverForm.hintJob')
-                  : t('handoverForm.hint')}
+                  : handoverFormExportJobIds.length > 1
+                    ? t('handoverForm.hintJobs')
+                    : t('handoverForm.hint')}
               </p>
               <div className='form'>
                 <p className='step-hint' style={{ margin: '0 0 8px' }}>
@@ -10152,7 +10215,9 @@ export default function HomePage() {
         {modal?.type === 'process-alert' && (
           <div
             className='modal-backdrop'
-            onClick={modal.phase === 'loading' ? undefined : closeModal}
+            onClick={
+              modal.phase === 'loading' ? undefined : dismissProcessAlert
+            }
           >
             <div className='modal' onClick={(e) => e.stopPropagation()}>
               <h3>{modal.title}</h3>
@@ -10190,7 +10255,7 @@ export default function HomePage() {
                     <button
                       type='button'
                       className='btn btn-primary'
-                      onClick={closeModal}
+                      onClick={dismissProcessAlert}
                     >
                       OK
                     </button>

@@ -20,8 +20,7 @@ type JsPdfWithAutoTable = jsPDF & {
   lastAutoTable?: { finalY: number };
 };
 
-const HEADER_BLUE: [number, number, number] = [168, 198, 224];
-const HEADER_GREY: [number, number, number] = [220, 220, 220];
+const HEADER_ORANGE: [number, number, number] = [253, 186, 18];
 const HEADER_TEXT: [number, number, number] = [0, 0, 0];
 const BODY_TEXT: [number, number, number] = [0, 0, 0];
 const GRID: [number, number, number] = [40, 40, 40];
@@ -134,7 +133,7 @@ function drawCrewBanner(
       valign: 'middle',
       cellPadding: 1,
       textColor: BODY_TEXT,
-      fillColor: HEADER_GREY,
+      fillColor: HEADER_ORANGE,
       lineColor: GRID,
       lineWidth: 0.25,
       minCellHeight: CREW_HEAD_H,
@@ -186,7 +185,7 @@ function drawCrewListTable(
       fontSize: 7,
       fontStyle: 'bold',
       halign: 'center',
-      fillColor: HEADER_GREY,
+      fillColor: HEADER_ORANGE,
       textColor: BODY_TEXT,
       cellPadding: 1,
       minCellHeight: CREW_HEAD_H,
@@ -259,7 +258,7 @@ function drawHadirHeader(
       valign: 'middle',
       cellPadding: 1,
       textColor: BODY_TEXT,
-      fillColor: HEADER_GREY,
+      fillColor: HEADER_ORANGE,
       lineColor: GRID,
       lineWidth: 0.25,
       minCellHeight: CREW_HEAD_H,
@@ -391,7 +390,7 @@ function drawNextCrewList(
     headStyles: {
       fontSize: 7,
       fontStyle: 'bold',
-      fillColor: HEADER_GREY,
+      fillColor: HEADER_ORANGE,
       textColor: BODY_TEXT,
       cellPadding: 1,
       minCellHeight: CREW_HEAD_H,
@@ -446,7 +445,7 @@ function drawNextCrewHeader(
           styles: {
             halign: 'left',
             fontStyle: 'bold',
-            fillColor: HEADER_GREY,
+            fillColor: HEADER_ORANGE,
             textColor: BODY_TEXT,
           },
         },
@@ -455,7 +454,7 @@ function drawNextCrewHeader(
           styles: {
             halign: 'center',
             fontStyle: 'bold',
-            fillColor: HEADER_GREY,
+            fillColor: HEADER_ORANGE,
             textColor: BODY_TEXT,
           },
         },
@@ -464,7 +463,7 @@ function drawNextCrewHeader(
           styles: {
             halign: 'center',
             fontStyle: 'bold',
-            fillColor: HEADER_GREY,
+            fillColor: HEADER_ORANGE,
             textColor: BODY_TEXT,
           },
         },
@@ -592,7 +591,7 @@ function drawUnitCard(
     h: number,
     boldVal = false
   ) => {
-    doc.setFillColor(...HEADER_BLUE);
+    doc.setFillColor(...HEADER_ORANGE);
     doc.setDrawColor(0, 0, 0);
     doc.rect(px, py, lw, h, 'FD');
     doc.setFont('helvetica', 'bold');
@@ -818,7 +817,7 @@ export async function buildHandoverFormPdfBuffer(
       lineWidth: 0.3,
     },
     headStyles: {
-      fillColor: HEADER_BLUE,
+      fillColor: HEADER_ORANGE,
       textColor: BODY_TEXT,
       fontStyle: 'bold',
       fontSize: 8,
@@ -854,7 +853,7 @@ export async function buildHandoverFormPdfBuffer(
             bottom: 0.8,
           };
         } else {
-          // Progress / Prev / Hand Over / Plan — blue header with full border
+          // Progress / Prev / Hand Over / Plan — orange header with full border
           data.cell.styles.lineWidth = {
             bottom: 0.8,
             top: 0.35,

@@ -24,6 +24,7 @@ import {
 } from "@/lib/master-handover-columns";
 import type { JobWithDetails, Technician } from "@/lib/types";
 import { useMasterHandoverColumnsStore } from "@/store/masterHandoverColumnsStore";
+import { useMasterHandoverSelectionStore } from "@/store/masterHandoverSelectionStore";
 
 export type MasterHandoverLocalRow = {
   key: string;
@@ -95,12 +96,26 @@ export function MasterHandoverTable({
   const order = useMasterHandoverColumnsStore((s) => s.order);
   const hidden = useMasterHandoverColumnsStore((s) => s.hidden);
   const frozen = useMasterHandoverColumnsStore((s) => s.frozen);
+  const selectedJobIds = useMasterHandoverSelectionStore(
+    (s) => s.selectedJobIds
+  );
+  const toggleJob = useMasterHandoverSelectionStore((s) => s.toggleJob);
+  const togglePage = useMasterHandoverSelectionStore((s) => s.togglePage);
 
   const { columns, frozenIds } = useMemo(
     () => resolveMasterHandoverDisplayColumns({ order, hidden, frozen }),
     [order, hidden, frozen]
   );
   const frozenEdgeId = frozenIds.length ? frozenIds[frozenIds.length - 1]! : null;
+  const selectedSet = useMemo(
+    () => new Set(selectedJobIds),
+    [selectedJobIds]
+  );
+  const pageJobIds = useMemo(() => jobs.map((j) => j.id), [jobs]);
+  const pageSelectedCount = pageJobIds.filter((id) => selectedSet.has(id)).length;
+  const allPageSelected =
+    pageJobIds.length > 0 && pageSelectedCount === pageJobIds.length;
+  const somePageSelected = pageSelectedCount > 0 && !allPageSelected;
 
   const [stickyLeft, setStickyLeft] = useState(() =>
     stickyLeftFromWidths(frozenIds, {})
@@ -154,7 +169,23 @@ export function MasterHandoverTable({
                   .join(" ")}
                 style={stickyStyle(col.id, stickyLeft, frozenEdgeId)}
               >
-                {t(MASTER_HANDOVER_COLUMN_LABEL_KEY[col.id])}
+                {col.id === "select" ? (
+                  <input
+                    type="checkbox"
+                    checked={allPageSelected}
+                    ref={(el) => {
+                      if (el) el.indeterminate = somePageSelected;
+                    }}
+                    disabled={busy || pageJobIds.length === 0}
+                    aria-label={t("master.handoverSelectAll")}
+                    title={t("master.handoverSelectAll")}
+                    onChange={(e) =>
+                      togglePage(pageJobIds, e.target.checked)
+                    }
+                  />
+                ) : (
+                  t(MASTER_HANDOVER_COLUMN_LABEL_KEY[col.id])
+                )}
               </th>
             ))}
           </tr>
@@ -198,8 +229,20 @@ export function MasterHandoverTable({
                 </button>
               );
 
-              const jobCell = (id: MasterHandoverColumnId) => {
+              const selectBox = (
+                <input
+                  type="checkbox"
+                  checked={selectedSet.has(job.id)}
+                  disabled={busy}
+                  aria-label={`${t("master.col.select")} ${unitNo}`}
+                  onChange={(e) => toggleJob(job.id, e.target.checked)}
+                />
+              );
+
+              const jobCell = (id: MasterHandoverColumnId, showSelect: boolean) => {
                 switch (id) {
+                  case "select":
+                    return showSelect ? selectBox : null;
                   case "no":
                     return rowNo;
                   case "unitNo":
@@ -244,7 +287,7 @@ export function MasterHandoverTable({
                               .join(" ")}
                             style={style}
                           >
-                            {jobCell(col.id)}
+                            {jobCell(col.id, true)}
                           </td>
                         );
                       }
@@ -379,7 +422,9 @@ export function MasterHandoverTable({
                               .join(" ")}
                             style={style}
                           >
-                            {col.id === "no" ? rowNo : jobCell(col.id)}
+                            {col.id === "no"
+                              ? rowNo
+                              : jobCell(col.id, idx === 0)}
                           </td>
                         );
                       }

@@ -1,4 +1,5 @@
 export const MASTER_HANDOVER_COLUMN_IDS = [
+  "select",
   "actions",
   "no",
   "done",
@@ -102,6 +103,14 @@ export const MASTER_HANDOVER_COLUMN_DEFS: Record<
     thClassName: "col-act",
     tdClassName: "col-act",
   },
+  select: {
+    id: "select",
+    width: 44,
+    required: true,
+    kind: "job",
+    thClassName: "col-select",
+    tdClassName: "col-select",
+  },
 };
 
 export type MasterHandoverColumnPrefs = {
@@ -113,7 +122,7 @@ export type MasterHandoverColumnPrefs = {
 export const DEFAULT_MASTER_HANDOVER_COLUMN_PREFS: MasterHandoverColumnPrefs = {
   order: [...MASTER_HANDOVER_COLUMN_IDS],
   hidden: [],
-  frozen: ["actions", "no", "done", "unitNo"],
+  frozen: ["select", "actions", "no", "done", "unitNo"],
 };
 
 export function normalizeMasterHandoverColumnPrefs(
@@ -128,7 +137,10 @@ export function normalizeMasterHandoverColumnPrefs(
     }
   }
   for (const id of MASTER_HANDOVER_COLUMN_IDS) {
-    if (!order.includes(id)) order.push(id);
+    if (!order.includes(id)) {
+      if (id === "select") order.unshift(id);
+      else order.push(id);
+    }
   }
 
   const hidden = (Array.isArray(raw?.hidden) ? raw!.hidden : [])
@@ -137,6 +149,9 @@ export function normalizeMasterHandoverColumnPrefs(
 
   const frozen = (Array.isArray(raw?.frozen) ? raw!.frozen : [])
     .filter((id): id is MasterHandoverColumnId => known.has(id as MasterHandoverColumnId));
+  if (frozen.includes("actions") && !frozen.includes("select")) {
+    frozen.unshift("select");
+  }
 
   return { order, hidden, frozen };
 }

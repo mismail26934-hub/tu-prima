@@ -5145,6 +5145,19 @@ html[data-theme='light'] .job-handover-notes-table thead th.is-frozen-col {
   text-align: left;
 }
 
+.master-handover-table .col-select {
+  width: 42px;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.master-handover-table .col-select input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  cursor: pointer;
+}
+
 .master-handover-table .col-no {
   width: 44px;
 }
@@ -10110,6 +10123,11 @@ html:has(.topbar.app-sidebar) .modal-backdrop.import-preview-backdrop,
 html:has(.topbar.app-sidebar) .modal-backdrop.manage-dialog {
   left: var(--sidebar-rail);
   z-index: 110;
+}
+
+/* Export / process alert stacked on Master Handover stay above the list. */
+.modal-backdrop.master-backdrop ~ .modal-backdrop {
+  z-index: 160;
 }
 
 html:has(.topbar.app-sidebar.is-open) .modal-backdrop.master-backdrop,

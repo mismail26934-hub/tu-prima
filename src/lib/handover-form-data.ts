@@ -415,6 +415,8 @@ function toUnitRow(
 export type HandoverFormBuildOptions = {
   /** When set, only this job is included in the unit table. */
   jobId?: string;
+  /** When set, only these jobs are included (order preserved). */
+  jobIds?: string[];
 };
 
 /** Build Hand Over Form payload for a calendar date (YYYY-MM-DD). */
@@ -428,17 +430,36 @@ export async function buildHandoverFormPayload(
     throw new Error('Tanggal harus YYYY-MM-DD');
   }
 
-  const jobId = String(options?.jobId || '').trim();
+  const jobIds = [
+    ...new Set(
+      [
+        ...(Array.isArray(options?.jobIds) ? options!.jobIds : []),
+        String(options?.jobId || ''),
+      ]
+        .map((id) => String(id || '').trim())
+        .filter(Boolean)
+    ),
+  ].slice(0, 200);
   let jobs = await listJobsForExport(['assigned', 'in_progress', 'paused']);
-  if (jobId) {
-    jobs = jobs.filter((j) => j.id === jobId);
-    if (!jobs.length) {
-      const found = await getJobById(jobId);
-      if (found?.job) jobs = [found.job];
+  if (jobIds.length) {
+    const wanted = new Set(jobIds);
+    jobs = jobs.filter((j) => wanted.has(j.id));
+    const have = new Set(jobs.map((j) => j.id));
+    for (const id of jobIds) {
+      if (have.has(id)) continue;
+      const found = await getJobById(id);
+      if (found?.job) {
+        jobs.push(found.job);
+        have.add(id);
+      }
     }
     if (!jobs.length) {
       throw new Error('Job tidak ditemukan untuk export Hand Over Form');
     }
+    const rank = new Map(jobIds.map((id, i) => [id, i]));
+    jobs.sort(
+      (a, b) => (rank.get(a.id) ?? 9999) - (rank.get(b.id) ?? 9999)
+    );
   }
   const snapshotNextCrewIds: string[] = [];
   const snapshotPrevMpIds: string[] = [];

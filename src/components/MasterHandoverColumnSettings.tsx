@@ -13,6 +13,7 @@ import {
 import { useMasterHandoverColumnsStore } from "@/store/masterHandoverColumnsStore";
 
 const LABEL_KEY: Record<MasterHandoverColumnId, MessageKey> = {
+  select: "master.col.select",
   no: "master.col.no",
   unitNo: "master.handoverUnitNo",
   unitIn: "master.handoverUnitIn",

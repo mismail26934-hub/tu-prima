@@ -48,9 +48,21 @@ export async function GET(req: Request) {
     String(searchParams.get('date') || '').trim() ||
     new Date().toISOString().slice(0, 10);
   const format = String(searchParams.get('format') || 'xlsx').toLowerCase();
-  const jobId = String(searchParams.get('job_id') || '').trim();
-  const options: HandoverFormBuildOptions | null = jobId
-    ? { jobId }
+  const jobIds = [
+    ...new Set(
+      [
+        ...searchParams.getAll('job_ids'),
+        String(searchParams.get('job_id') || ''),
+      ]
+        .flatMap((raw) => String(raw || '').split(','))
+        .map((id) => id.trim())
+        .filter(Boolean)
+    ),
+  ].slice(0, 200);
+  const options: HandoverFormBuildOptions | null = jobIds.length
+    ? jobIds.length === 1
+      ? { jobId: jobIds[0], jobIds }
+      : { jobIds }
     : null;
   const overrides = overridesFromSearchParams(searchParams);
 

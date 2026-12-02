@@ -1,10 +1,11 @@
-import fs from "fs";
-import path from "path";
-import { jsPDF } from "jspdf";
-import autoTable from "jspdf-autotable";
+import fs from 'fs';
+import path from 'path';
+import { jsPDF } from 'jspdf';
+import autoTable from 'jspdf-autotable';
 import {
   buildHandoverFormPayload,
   resolvePeriodLabel,
+  type HandoverFormBuildOptions,
   type HandoverFormPayloadOverrides,
   formatHandoverDate,
   otherStatusLabel,
@@ -12,8 +13,8 @@ import {
   type HandoverFormCrewMember,
   type HandoverFormPayload,
   type HandoverFormUnitRow,
-} from "@/lib/handover-form-data";
-import { fmtFileStamp } from "@/lib/file-stamp";
+} from '@/lib/handover-form-data';
+import { fmtFileStamp } from '@/lib/file-stamp';
 
 type JsPdfWithAutoTable = jsPDF & {
   lastAutoTable?: { finalY: number };
@@ -27,28 +28,28 @@ const GRID: [number, number, number] = [40, 40, 40];
 const PANEL_BORDER: [number, number, number] = [160, 180, 200];
 
 function bullets(lines: string[]): string {
-  if (!lines.length) return "";
+  if (!lines.length) return '';
   // Reference uses * prefix (not •)
-  return lines.map((l) => `*${l}`).join("\n");
+  return lines.map((l) => `*${l}`).join('\n');
 }
 
 function printedLabel(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return formatHandoverDate(iso);
-  return d.toLocaleDateString("en-GB", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
+  return d.toLocaleDateString('en-GB', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
   });
 }
 
 function tryLoadLogoDataUrl(): string | null {
   try {
-    const logoPath = path.join(process.cwd(), "public", "trakindo-cat.png");
+    const logoPath = path.join(process.cwd(), 'public', 'trakindo-cat.png');
     if (!fs.existsSync(logoPath)) return null;
     const buf = fs.readFileSync(logoPath);
-    return `data:image/png;base64,${buf.toString("base64")}`;
+    return `data:image/png;base64,${buf.toString('base64')}`;
   } catch {
     return null;
   }
@@ -68,7 +69,7 @@ function toHadirLines(rows: HandoverFormCrewMember[]): CrewLine[] {
   return rows.map((r, i) => ({
     no: i + 1,
     name: r.name,
-    col3: "Hadir",
+    col3: 'Hadir',
   }));
 }
 
@@ -85,7 +86,7 @@ function toNextLines(rows: HandoverFormCrewMember[]): CrewLine[] {
     no: i + 1,
     name: r.name,
     // Reference: SN / badge, or "Helper" when blank
-    col3: String(r.sn || r.note || "").trim() || "Helper",
+    col3: String(r.sn || r.note || '').trim() || 'Helper',
   }));
 }
 
@@ -101,7 +102,11 @@ function resetPdfColors(doc: jsPDF) {
 }
 
 /** Fixed # | Name | col3 widths that always sum to `width` (no autoTable stretch). */
-function crewColWidths(width: number): { noW: number; nameW: number; col3W: number } {
+function crewColWidths(width: number): {
+  noW: number;
+  nameW: number;
+  col3W: number;
+} {
   const noW = Math.min(5.5, Math.max(4.2, width * 0.1));
   const col3W = Math.min(18, Math.max(12, width * 0.26));
   const nameW = Math.max(10, width - noW - col3W);
@@ -121,19 +126,19 @@ function drawCrewBanner(
     margin: { left: x, right: pageW - x - width },
     tableWidth: width,
     body: [[title]],
-    theme: "grid",
+    theme: 'grid',
     styles: {
       fontSize: 7,
-      fontStyle: "bold",
-      halign: "center",
-      valign: "middle",
+      fontStyle: 'bold',
+      halign: 'center',
+      valign: 'middle',
       cellPadding: 1,
       textColor: BODY_TEXT,
       fillColor: HEADER_GREY,
       lineColor: GRID,
       lineWidth: 0.25,
       minCellHeight: CREW_HEAD_H,
-      overflow: "ellipsize",
+      overflow: 'ellipsize',
     },
     columnStyles: { 0: { cellWidth: width } },
   });
@@ -157,7 +162,7 @@ function drawCrewListTable(
   const pageW = doc.internal.pageSize.getWidth();
   const { noW, nameW, col3W } = crewColWidths(width);
   const sepAfter = opts?.separatorAfterLocalIndex;
-  const body = rows.map((r) => [String(r.no), r.name, r.col3 || ""]);
+  const body = rows.map((r) => [String(r.no), r.name, r.col3 || '']);
 
   autoTable(doc, {
     startY: y,
@@ -165,50 +170,50 @@ function drawCrewListTable(
     tableWidth: width,
     ...(headLabels ? { head: [headLabels] } : {}),
     body,
-    theme: "grid",
+    theme: 'grid',
     styles: {
       fontSize: 6.5,
       cellPadding: 0.55,
-      valign: "middle",
+      valign: 'middle',
       textColor: BODY_TEXT,
       fillColor: [255, 255, 255],
       lineColor: GRID,
       lineWidth: 0.2,
       minCellHeight: 3.8,
-      overflow: "ellipsize",
+      overflow: 'ellipsize',
     },
     headStyles: {
       fontSize: 7,
-      fontStyle: "bold",
-      halign: "center",
+      fontStyle: 'bold',
+      halign: 'center',
       fillColor: HEADER_GREY,
       textColor: BODY_TEXT,
       cellPadding: 1,
       minCellHeight: CREW_HEAD_H,
     },
     columnStyles: {
-      0: { cellWidth: noW, halign: "center" },
-      1: { cellWidth: nameW, halign: "left" },
-      2: { cellWidth: col3W, halign: "left" },
+      0: { cellWidth: noW, halign: 'center' },
+      1: { cellWidth: nameW, halign: 'left' },
+      2: { cellWidth: col3W, halign: 'left' },
     },
     didParseCell: (data) => {
-      if (data.section === "head") {
-        data.cell.styles.halign = "center";
+      if (data.section === 'head') {
+        data.cell.styles.halign = 'center';
       }
       // Reference: first Hadir name highlighted red
       if (
         opts?.highlightFirstName &&
-        data.section === "body" &&
+        data.section === 'body' &&
         data.row.index === 0 &&
         data.column.index === 1
       ) {
         data.cell.styles.fillColor = [220, 30, 30];
         data.cell.styles.textColor = [255, 255, 255];
-        data.cell.styles.fontStyle = "bold";
+        data.cell.styles.fontStyle = 'bold';
       }
       if (
         sepAfter != null &&
-        data.section === "body" &&
+        data.section === 'body' &&
         data.row.index === sepAfter
       ) {
         data.cell.styles.lineWidth = {
@@ -245,20 +250,20 @@ function drawHadirHeader(
     startY: y,
     margin: { left: x, right: pageW - x - width },
     tableWidth: width,
-    body: [[code || "—", dateLabel || "", period || ""]],
-    theme: "grid",
+    body: [[code || '—', dateLabel || '', period || '']],
+    theme: 'grid',
     styles: {
       fontSize: 7,
-      fontStyle: "bold",
-      halign: "center",
-      valign: "middle",
+      fontStyle: 'bold',
+      halign: 'center',
+      valign: 'middle',
       cellPadding: 1,
       textColor: BODY_TEXT,
       fillColor: HEADER_GREY,
       lineColor: GRID,
       lineWidth: 0.25,
       minCellHeight: CREW_HEAD_H,
-      overflow: "ellipsize",
+      overflow: 'ellipsize',
     },
     columnStyles: {
       0: { cellWidth: w1 },
@@ -319,7 +324,7 @@ function drawOtherStatusPanel(
   width: number,
   rows: CrewLine[]
 ): number {
-  const bodyY = drawCrewBanner(doc, x, y, width, "Other Status");
+  const bodyY = drawCrewBanner(doc, x, y, width, 'Other Status');
   if (!rows.length) return bodyY;
   return drawCrewListTable(doc, x, bodyY, width, null, rows);
 }
@@ -349,7 +354,7 @@ function drawNextCrewList(
   const pageW = doc.internal.pageSize.getWidth();
   const { noW, nameW, idW, ketW } = nextCrewColWidths(width);
   const showHeader = Boolean(opts.showHeader);
-  const shiftCode = opts.shiftCode || "—";
+  const shiftCode = opts.shiftCode || '—';
 
   autoTable(doc, {
     startY: y,
@@ -360,37 +365,32 @@ function drawNextCrewList(
           head: [
             [
               {
-                content: "Next Crew:",
+                content: 'Next Crew:',
                 colSpan: 2,
-                styles: { halign: "left" as const },
+                styles: { halign: 'left' as const },
               },
-              { content: shiftCode, styles: { halign: "center" as const } },
-              { content: "Ket", styles: { halign: "center" as const } },
+              { content: shiftCode, styles: { halign: 'center' as const } },
+              { content: 'Ket', styles: { halign: 'center' as const } },
             ],
           ],
         }
       : {}),
-    body: rows.map((r) => [
-      String(r.no),
-      r.name,
-      r.col3 || "Helper",
-      "",
-    ]),
-    theme: "grid",
+    body: rows.map((r) => [String(r.no), r.name, r.col3 || 'Helper', '']),
+    theme: 'grid',
     styles: {
       fontSize: 6.5,
       cellPadding: 0.5,
-      valign: "middle",
+      valign: 'middle',
       textColor: BODY_TEXT,
       fillColor: [255, 255, 255],
       lineColor: GRID,
       lineWidth: 0.2,
       minCellHeight: 3.9,
-      overflow: "ellipsize",
+      overflow: 'ellipsize',
     },
     headStyles: {
       fontSize: 7,
-      fontStyle: "bold",
+      fontStyle: 'bold',
       fillColor: HEADER_GREY,
       textColor: BODY_TEXT,
       cellPadding: 1,
@@ -399,14 +399,18 @@ function drawNextCrewList(
       lineColor: GRID,
     },
     columnStyles: {
-      0: { cellWidth: noW, halign: "center" },
-      1: { cellWidth: nameW, halign: "left" },
-      2: { cellWidth: idW, halign: "left", lineWidth: { left: 0.55, right: 0.2, top: 0.2, bottom: 0.2 } },
-      3: { cellWidth: ketW, halign: "left" },
+      0: { cellWidth: noW, halign: 'center' },
+      1: { cellWidth: nameW, halign: 'left' },
+      2: {
+        cellWidth: idW,
+        halign: 'left',
+        lineWidth: { left: 0.55, right: 0.2, top: 0.2, bottom: 0.2 },
+      },
+      3: { cellWidth: ketW, halign: 'left' },
     },
     didParseCell: (data) => {
       // Thick rule after 4th body row (reference)
-      if (data.section === "body" && data.row.index === 3) {
+      if (data.section === 'body' && data.row.index === 3) {
         data.cell.styles.lineWidth = {
           bottom: 0.75,
           top: 0.2,
@@ -437,44 +441,44 @@ function drawNextCrewHeader(
     body: [
       [
         {
-          content: "Next Crew:",
+          content: 'Next Crew:',
           colSpan: 2,
           styles: {
-            halign: "left",
-            fontStyle: "bold",
+            halign: 'left',
+            fontStyle: 'bold',
             fillColor: HEADER_GREY,
             textColor: BODY_TEXT,
           },
         },
         {
-          content: shiftCode || "—",
+          content: shiftCode || '—',
           styles: {
-            halign: "center",
-            fontStyle: "bold",
+            halign: 'center',
+            fontStyle: 'bold',
             fillColor: HEADER_GREY,
             textColor: BODY_TEXT,
           },
         },
         {
-          content: "Ket",
+          content: 'Ket',
           styles: {
-            halign: "center",
-            fontStyle: "bold",
+            halign: 'center',
+            fontStyle: 'bold',
             fillColor: HEADER_GREY,
             textColor: BODY_TEXT,
           },
         },
       ],
     ],
-    theme: "grid",
+    theme: 'grid',
     styles: {
       fontSize: 7,
       cellPadding: 1,
-      valign: "middle",
+      valign: 'middle',
       minCellHeight: CREW_HEAD_H,
       lineColor: GRID,
       lineWidth: 0.25,
-      overflow: "ellipsize",
+      overflow: 'ellipsize',
     },
     columnStyles: {
       0: { cellWidth: noW },
@@ -527,7 +531,7 @@ function estimateUnitCardHeight(
   // Reference: 2 meta rows (Unit No/Priority + Unit in/Est dt) + description
   const metaH = 10;
   const pad = 1;
-  const desc = String(unit.description || "").trim() || "—";
+  const desc = String(unit.description || '').trim() || '—';
   const lines = doc.splitTextToSize(desc, Math.max(12, cardWidth - 8));
   const descH = Math.max(5, lines.length * 3.1 + 2);
   return metaH + descH + pad;
@@ -559,18 +563,18 @@ function drawUnitCard(
   doc.setDrawColor(0, 0, 0);
   doc.setLineWidth(0.25);
   doc.setFillColor(255, 255, 255);
-  doc.rect(x, y, idxW, height, "FD");
-  doc.setFont("helvetica", "bold");
+  doc.rect(x, y, idxW, height, 'FD');
+  doc.setFont('helvetica', 'bold');
   doc.setFontSize(8);
   doc.setTextColor(...BODY_TEXT);
   doc.text(String(index), x + idxW / 2, y + Math.min(height / 2, 8), {
-    align: "center",
-    baseline: "middle",
+    align: 'center',
+    baseline: 'middle',
   });
 
   const fitValueFont = (text: string, maxW: number, bold = false) => {
     let size = 7.5;
-    doc.setFont("helvetica", bold ? "bold" : "normal");
+    doc.setFont('helvetica', bold ? 'bold' : 'normal');
     doc.setFontSize(size);
     while (size > 5 && doc.getTextWidth(text) > maxW) {
       size -= 0.4;
@@ -590,25 +594,25 @@ function drawUnitCard(
   ) => {
     doc.setFillColor(...HEADER_BLUE);
     doc.setDrawColor(0, 0, 0);
-    doc.rect(px, py, lw, h, "FD");
-    doc.setFont("helvetica", "bold");
+    doc.rect(px, py, lw, h, 'FD');
+    doc.setFont('helvetica', 'bold');
     doc.setFontSize(6);
     doc.setTextColor(...BODY_TEXT);
-    doc.text(label, px + 0.7, py + h / 2, { baseline: "middle" });
+    doc.text(label, px + 0.7, py + h / 2, { baseline: 'middle' });
     doc.setFillColor(255, 255, 255);
-    doc.rect(px + lw, py, vw, h, "FD");
-    const val = String(value || "").trim();
+    doc.rect(px + lw, py, vw, h, 'FD');
+    const val = String(value || '').trim();
     fitValueFont(val, Math.max(3, vw - 1.5), boldVal);
     doc.setTextColor(...BODY_TEXT);
-    doc.text(val, px + lw + 0.8, py + h / 2, { baseline: "middle" });
+    doc.text(val, px + lw + 0.8, py + h / 2, { baseline: 'middle' });
   };
 
-  drawPair(innerX, y, "Unit No", unit.unit_no, labelW, valueW, rowH, true);
+  drawPair(innerX, y, 'Unit No', unit.unit_no, labelW, valueW, rowH, true);
   drawPair(
     innerX + pairW,
     y,
-    "Unit in",
-    unit.unit_in || "",
+    'Unit in',
+    unit.unit_in || '',
     labelW,
     valueW,
     rowH
@@ -616,8 +620,8 @@ function drawUnitCard(
   drawPair(
     innerX,
     y + rowH,
-    "Priority",
-    unit.priority === "—" ? "" : unit.priority,
+    'Priority',
+    unit.priority === '—' ? '' : unit.priority,
     labelW,
     valueW,
     rowH
@@ -625,8 +629,8 @@ function drawUnitCard(
   drawPair(
     innerX + pairW,
     y + rowH,
-    "Est dt",
-    unit.est_dt || "",
+    'Est dt',
+    unit.est_dt || '',
     labelW,
     valueW,
     rowH
@@ -636,12 +640,12 @@ function drawUnitCard(
   const descH = Math.max(5, height - rowH * 2);
   doc.setFillColor(255, 255, 255);
   doc.setDrawColor(0, 0, 0);
-  doc.rect(innerX, descY, innerW, descH, "FD");
-  doc.setFont("helvetica", "normal");
+  doc.rect(innerX, descY, innerW, descH, 'FD');
+  doc.setFont('helvetica', 'normal');
   doc.setFontSize(6.5);
   doc.setTextColor(...BODY_TEXT);
   const descLines = doc.splitTextToSize(
-    String(unit.description || "").trim() || "—",
+    String(unit.description || '').trim() || '—',
     innerW - 2
   );
   let ty = descY + 2.5;
@@ -675,11 +679,9 @@ function crewTableBlock(
   const currentCode =
     shiftShortCode(payload.current_shift_label) ||
     payload.current_shift_label ||
-    "—";
+    '—';
   const nextCode =
-    shiftShortCode(payload.next_shift_label) ||
-    payload.next_shift_label ||
-    "—";
+    shiftShortCode(payload.next_shift_label) || payload.next_shift_label || '—';
   const dateLabel = formatHandoverDate(payload.date);
   const period = periodLabel(payload);
 
@@ -733,9 +735,9 @@ function crewTableBlock(
   resetPdfColors(doc);
   doc.setDrawColor(PANEL_BORDER[0], PANEL_BORDER[1], PANEL_BORDER[2]);
   doc.setLineWidth(0.55);
-  doc.rect(cx, y0, currentW, boxH, "S");
-  doc.rect(ox, y0, otherW, boxH, "S");
-  doc.rect(nx, y0, nextW, boxH, "S");
+  doc.rect(cx, y0, currentW, boxH, 'S');
+  doc.rect(ox, y0, otherW, boxH, 'S');
+  doc.rect(nx, y0, nextW, boxH, 'S');
   resetPdfColors(doc);
 
   return y0 + boxH + 2;
@@ -743,17 +745,18 @@ function crewTableBlock(
 
 export async function buildHandoverFormPdfBuffer(
   date: string,
-  overrides?: HandoverFormPayloadOverrides | null
+  overrides?: HandoverFormPayloadOverrides | null,
+  options?: HandoverFormBuildOptions | null
 ): Promise<{
   buffer: Uint8Array;
   filename: string;
   payload: HandoverFormPayload;
 }> {
-  const payload = await buildHandoverFormPayload(date, overrides);
+  const payload = await buildHandoverFormPayload(date, overrides, options);
   const doc = new jsPDF({
-    orientation: "landscape",
-    unit: "mm",
-    format: "a4",
+    orientation: 'landscape',
+    unit: 'mm',
+    format: 'a4',
   }) as JsPdfWithAutoTable;
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
@@ -766,17 +769,17 @@ export async function buildHandoverFormPdfBuffer(
   const logo = tryLoadLogoDataUrl();
   if (logo) {
     try {
-      doc.addImage(logo, "PNG", margin, y, LOGO_W, LOGO_H);
+      doc.addImage(logo, 'PNG', margin, y, LOGO_W, LOGO_H);
     } catch {
       /* ignore */
     }
   }
 
-  doc.setFont("helvetica", "bold");
+  doc.setFont('helvetica', 'bold');
   doc.setFontSize(13);
   doc.setTextColor(...HEADER_TEXT);
-  doc.text("HAND OVER FORM", pageW / 2, y + LOGO_H / 2 + 1, {
-    align: "center",
+  doc.text('HAND OVER FORM', pageW / 2, y + LOGO_H / 2 + 1, {
+    align: 'center',
   });
   doc.setTextColor(0, 0, 0);
   y += LOGO_H + 4;
@@ -794,21 +797,21 @@ export async function buildHandoverFormPdfBuffer(
   autoTable(doc, {
     startY: y,
     margin: { left: margin, right: margin },
-    head: [["", "Progress", "Prev M/P", "Hand Over", "Plan M/P"]],
+    head: [['', 'Progress', 'Prev M/P', 'Hand Over', 'Plan M/P']],
     body: units.length
       ? units.map((u) => [
-          "", // Unit No / Unit in drawn in didDrawCell
+          '', // Unit No / Unit in drawn in didDrawCell
           bullets(u.progress),
           bullets(u.prev_mp),
           bullets(u.handover),
           bullets(u.plan_mp),
         ])
-      : [["Tidak ada job aktif", "", "", "", ""]],
+      : [['Tidak ada job aktif', '', '', '', '']],
     styles: {
       fontSize: 7,
       cellPadding: 1,
-      overflow: "linebreak",
-      valign: "top",
+      overflow: 'linebreak',
+      valign: 'top',
       textColor: BODY_TEXT,
       fillColor: [255, 255, 255],
       lineColor: [0, 0, 0],
@@ -817,10 +820,10 @@ export async function buildHandoverFormPdfBuffer(
     headStyles: {
       fillColor: HEADER_BLUE,
       textColor: BODY_TEXT,
-      fontStyle: "bold",
+      fontStyle: 'bold',
       fontSize: 8,
-      halign: "center",
-      valign: "middle",
+      halign: 'center',
+      valign: 'middle',
       lineColor: [0, 0, 0],
       lineWidth: 0.35,
       minCellHeight: 6,
@@ -837,9 +840,9 @@ export async function buildHandoverFormPdfBuffer(
       3: { cellWidth: handW },
       4: { cellWidth: planW },
     },
-    theme: "grid",
+    theme: 'grid',
     didParseCell: (data) => {
-      if (data.section === "head") {
+      if (data.section === 'head') {
         // Unit block: no header box — white, no top/side borders (reference)
         if (data.column.index === 0) {
           data.cell.styles.fillColor = [255, 255, 255];
@@ -860,7 +863,7 @@ export async function buildHandoverFormPdfBuffer(
           };
         }
       }
-      if (data.section !== "body" || data.column.index !== 0) return;
+      if (data.section !== 'body' || data.column.index !== 0) return;
       if (!units.length) return;
       const unit = units[data.row.index];
       if (!unit) return;
@@ -872,7 +875,7 @@ export async function buildHandoverFormPdfBuffer(
       );
     },
     didDrawCell: (data) => {
-      if (data.section !== "body" || data.column.index !== 0) return;
+      if (data.section !== 'body' || data.column.index !== 0) return;
       if (!units.length) return;
       const unit = units[data.row.index];
       if (!unit) return;
@@ -891,7 +894,7 @@ export async function buildHandoverFormPdfBuffer(
   const pageCount = doc.getNumberOfPages();
   for (let i = 1; i <= pageCount; i++) {
     doc.setPage(i);
-    doc.setFont("helvetica", "normal");
+    doc.setFont('helvetica', 'normal');
     doc.setFontSize(7);
     doc.setTextColor(100);
     doc.text(
@@ -900,13 +903,19 @@ export async function buildHandoverFormPdfBuffer(
       pageH - 5
     );
     doc.text(`Page ${i} of ${pageCount}`, pageW - margin, pageH - 5, {
-      align: "right",
+      align: 'right',
     });
     doc.setTextColor(0);
   }
 
-  const arrayBuf = doc.output("arraybuffer");
+  const arrayBuf = doc.output('arraybuffer');
   const buffer = new Uint8Array(arrayBuf);
-  const filename = `handover-form-${payload.date}_${fmtFileStamp()}.pdf`;
+  const unitPart = payload.units.length === 1
+    ? `-${String(payload.units[0].unit_no || '')
+        .replace(/[^\w.-]+/g, '_')
+        .replace(/^_|_$/g, '')
+        .slice(0, 24)}`
+    : '';
+  const filename = `handover-form-${payload.date}${unitPart}_${fmtFileStamp()}.pdf`;
   return { buffer, filename, payload };
 }

@@ -1,20 +1,17 @@
-import type mysql from "mysql2/promise";
-import { getPool } from "@/db/mysql-workbook";
-import { listJobsForExport } from "@/lib/board-list";
-import {
-  formatHandoverDate,
-  unitNoFromJob,
-} from "@/lib/handover-form-format";
+import type mysql from 'mysql2/promise';
+import { getPool } from '@/db/mysql-workbook';
+import { getJobById, listJobsForExport } from '@/lib/board-list';
+import { formatHandoverDate, unitNoFromJob } from '@/lib/handover-form-format';
 
-export { resolvePeriodLabel, shiftShortCode } from "@/lib/handover-form-format";
+export { resolvePeriodLabel, shiftShortCode } from '@/lib/handover-form-format';
 import type {
   Attendance,
   AttendanceStatus,
   JobWithDetails,
   Technician,
-} from "@/lib/types";
+} from '@/lib/types';
 
-export { formatHandoverDate, unitNoFromJob } from "@/lib/handover-form-format";
+export { formatHandoverDate, unitNoFromJob } from '@/lib/handover-form-format';
 
 export type HandoverFormCrewMember = {
   name: string;
@@ -54,28 +51,30 @@ export type HandoverFormPayload = {
   units: HandoverFormUnitRow[];
 };
 
-export function resolveEstDt(job: Pick<JobWithDetails, "est_revision_at" | "promise_at">): string {
-  const rev = String(job.est_revision_at || "").trim();
+export function resolveEstDt(
+  job: Pick<JobWithDetails, 'est_revision_at' | 'promise_at'>
+): string {
+  const rev = String(job.est_revision_at || '').trim();
   if (rev) return formatHandoverDate(rev);
-  return formatHandoverDate(String(job.promise_at || ""));
+  return formatHandoverDate(String(job.promise_at || ''));
 }
 
 function linesFromText(text: string): string[] {
-  return String(text || "")
+  return String(text || '')
     .split(/\r?\n/)
-    .map((l) => l.replace(/^\s*[-*•]\s*/, "").trim())
+    .map((l) => l.replace(/^\s*[-*•]\s*/, '').trim())
     .filter(Boolean);
 }
 
 export function progressCandidateSteps(job: JobWithDetails) {
   return (job.steps || [])
-    .filter((s) => s.status === "done" || s.status === "in_progress")
+    .filter((s) => s.status === 'done' || s.status === 'in_progress')
     .sort((a, b) => a.order - b.order);
 }
 
 export function handoverCandidateSteps(job: JobWithDetails) {
   return (job.steps || [])
-    .filter((s) => s.status === "in_progress" || s.status === "pending")
+    .filter((s) => s.status === 'in_progress' || s.status === 'pending')
     .sort((a, b) => a.order - b.order);
 }
 
@@ -100,9 +99,11 @@ export function pickHandoverForShiftDate(
   job: JobWithDetails,
   shiftDate: string
 ) {
-  const ymd = String(shiftDate || "").slice(0, 10);
+  const ymd = String(shiftDate || '').slice(0, 10);
   const list = [...(job.handovers || [])].sort((a, b) => b.order - a.order);
-  const onDate = list.filter((h) => String(h.shift_date || "").slice(0, 10) === ymd);
+  const onDate = list.filter(
+    (h) => String(h.shift_date || '').slice(0, 10) === ymd
+  );
   return onDate[0] || list[0] || null;
 }
 
@@ -129,35 +130,35 @@ function formLinesFromHandover(
       planIds: [],
       nextCrewIds: [],
       prevMpIds: [],
-      from_shift_name: "",
-      to_shift_name: "",
-      header_shift_code: "",
-      header_next_shift_code: "",
-      header_period: "",
+      from_shift_name: '',
+      to_shift_name: '',
+      header_shift_code: '',
+      header_next_shift_code: '',
+      header_period: '',
     };
   }
   return {
-    progress: linesFromText(String(h.progress_text || "")),
-    handover: linesFromText(String(h.handover_text || "")),
+    progress: linesFromText(String(h.progress_text || '')),
+    handover: linesFromText(String(h.handover_text || '')),
     planIds: h.plan_technician_ids || [],
     nextCrewIds: h.next_crew_technician_ids || [],
     prevMpIds: h.prev_mp_technician_ids || [],
-    from_shift_name: String(h.from_shift_name || "").trim(),
-    to_shift_name: String(h.to_shift_name || "").trim(),
-    header_shift_code: String(h.header_shift_code || "").trim(),
-    header_next_shift_code: String(h.header_next_shift_code || "").trim(),
-    header_period: String(h.header_period || "").trim(),
+    from_shift_name: String(h.from_shift_name || '').trim(),
+    to_shift_name: String(h.to_shift_name || '').trim(),
+    header_shift_code: String(h.header_shift_code || '').trim(),
+    header_next_shift_code: String(h.header_next_shift_code || '').trim(),
+    header_period: String(h.header_period || '').trim(),
   };
 }
 
 function majorityLabel(labels: string[]): string {
   const counts = new Map<string, number>();
   for (const raw of labels) {
-    const k = String(raw || "").trim();
+    const k = String(raw || '').trim();
     if (!k) continue;
     counts.set(k, (counts.get(k) || 0) + 1);
   }
-  let best = "";
+  let best = '';
   let n = 0;
   for (const [k, c] of counts) {
     if (c > n) {
@@ -179,9 +180,9 @@ export function applyHandoverFormOverrides(
   overrides?: HandoverFormPayloadOverrides | null
 ): HandoverFormPayload {
   if (!overrides) return payload;
-  const current = String(overrides.current_shift_label || "").trim();
-  const next = String(overrides.next_shift_label || "").trim();
-  const period = String(overrides.shift_period || "").trim();
+  const current = String(overrides.current_shift_label || '').trim();
+  const next = String(overrides.next_shift_label || '').trim();
+  const period = String(overrides.shift_period || '').trim();
   return {
     ...payload,
     current_shift_label: current || payload.current_shift_label,
@@ -191,19 +192,21 @@ export function applyHandoverFormOverrides(
 }
 
 function mapAttendanceRow(r: mysql.RowDataPacket): Attendance {
-  const rawStatus = String(r.status || "hadir").trim().toLowerCase();
+  const rawStatus = String(r.status || 'hadir')
+    .trim()
+    .toLowerCase();
   return {
-    id: String(r.id || ""),
-    date: String(r.attendance_date || r.date || ""),
-    technician_id: String(r.technician_id || ""),
-    technician_name: String(r.technician_name || ""),
-    pernr: String(r.pernr || ""),
-    status: (rawStatus || "hadir") as AttendanceStatus,
-    dws: String(r.dws || ""),
-    check_in: String(r.check_in || ""),
-    check_out: String(r.check_out || ""),
-    absence: String(r.absence || ""),
-    note: String(r.note || ""),
+    id: String(r.id || ''),
+    date: String(r.attendance_date || r.date || ''),
+    technician_id: String(r.technician_id || ''),
+    technician_name: String(r.technician_name || ''),
+    pernr: String(r.pernr || ''),
+    status: (rawStatus || 'hadir') as AttendanceStatus,
+    dws: String(r.dws || ''),
+    check_in: String(r.check_in || ''),
+    check_out: String(r.check_out || ''),
+    absence: String(r.absence || ''),
+    note: String(r.note || ''),
   };
 }
 
@@ -221,11 +224,11 @@ async function loadAttendanceForDate(date: string): Promise<Attendance[]> {
  * Delegasi if set, otherwise Penugas (assigned_by).
  */
 export function controllingForemanId(
-  job: Pick<JobWithDetails, "assigned_by_user_id" | "delegated_to_user_id">
+  job: Pick<JobWithDetails, 'assigned_by_user_id' | 'delegated_to_user_id'>
 ): string {
-  const delegated = String(job.delegated_to_user_id || "").trim();
+  const delegated = String(job.delegated_to_user_id || '').trim();
   if (delegated) return delegated;
-  return String(job.assigned_by_user_id || "").trim();
+  return String(job.assigned_by_user_id || '').trim();
 }
 
 /** Technicians whose superior is one of the given foreman user ids. */
@@ -237,14 +240,16 @@ async function loadTechniciansBySuperior(
   const names = new Set<string>();
   if (!unique.length) return { ids, names };
   const p = getPool();
-  const ph = unique.map(() => "?").join(",");
+  const ph = unique.map(() => '?').join(',');
   const [rows] = await p.query<mysql.RowDataPacket[]>(
     `SELECT id, name FROM technicians WHERE superior_user_id IN (${ph})`,
     unique
   );
   for (const r of rows) {
-    const id = String(r.id || "").trim();
-    const name = String(r.name || "").trim().toLowerCase();
+    const id = String(r.id || '').trim();
+    const name = String(r.name || '')
+      .trim()
+      .toLowerCase();
     if (id) ids.add(id);
     if (name) names.add(name);
   }
@@ -276,11 +281,15 @@ function resolveCrewAttendance(
     if (foremanIds.length && owner && !foremanIds.includes(owner)) continue;
     for (const t of j.technicians || []) {
       if (t.id) assigneeIds.add(String(t.id));
-      const n = String(t.name || "").trim().toLowerCase();
+      const n = String(t.name || '')
+        .trim()
+        .toLowerCase();
       if (n) assigneeNames.add(n);
     }
     if (j.technician?.id) assigneeIds.add(String(j.technician.id));
-    const single = String(j.technician?.name || "").trim().toLowerCase();
+    const single = String(j.technician?.name || '')
+      .trim()
+      .toLowerCase();
     if (single) assigneeNames.add(single);
   }
 
@@ -288,8 +297,10 @@ function resolveCrewAttendance(
   const nameAllow = new Set([...crewTechNames, ...assigneeNames]);
 
   const filtered = attendanceAll.filter((a) => {
-    const tid = String(a.technician_id || "").trim();
-    const tname = String(a.technician_name || "").trim().toLowerCase();
+    const tid = String(a.technician_id || '').trim();
+    const tname = String(a.technician_name || '')
+      .trim()
+      .toLowerCase();
     if (tid && idAllow.has(tid)) return true;
     if (tname && nameAllow.has(tname)) return true;
     return false;
@@ -311,7 +322,7 @@ async function loadTechniciansById(
   const map = new Map<string, Technician>();
   if (!unique.length) return map;
   const p = getPool();
-  const ph = unique.map(() => "?").join(",");
+  const ph = unique.map(() => '?').join(',');
   const [rows] = await p.query<mysql.RowDataPacket[]>(
     `SELECT id, name, sn, badge_id, email, phone, status, current_job_id, superior_user_id, superior_user_name, user_id
      FROM technicians WHERE id IN (${ph})`,
@@ -319,17 +330,17 @@ async function loadTechniciansById(
   );
   for (const r of rows) {
     map.set(String(r.id), {
-      id: String(r.id || ""),
-      name: String(r.name || ""),
-      sn: String(r.sn || ""),
-      badge_id: String(r.badge_id || ""),
-      email: String(r.email || ""),
-      phone: String(r.phone || ""),
-      status: (String(r.status || "available") as Technician["status"]),
-      current_job_id: String(r.current_job_id || ""),
-      superior_user_id: String(r.superior_user_id || ""),
-      superior_user_name: String(r.superior_user_name || ""),
-      user_id: String(r.user_id || ""),
+      id: String(r.id || ''),
+      name: String(r.name || ''),
+      sn: String(r.sn || ''),
+      badge_id: String(r.badge_id || ''),
+      email: String(r.email || ''),
+      phone: String(r.phone || ''),
+      status: String(r.status || 'available') as Technician['status'],
+      current_job_id: String(r.current_job_id || ''),
+      superior_user_id: String(r.superior_user_id || ''),
+      superior_user_name: String(r.superior_user_name || ''),
+      user_id: String(r.user_id || ''),
     });
   }
   return map;
@@ -337,15 +348,15 @@ async function loadTechniciansById(
 
 /** Statuses that mean not available → Other Status panel. */
 export const OTHER_STATUS_ATTENDANCE: AttendanceStatus[] = [
-  "sakit",
-  "izin",
-  "off",
-  "alpha",
+  'sakit',
+  'izin',
+  'off',
+  'alpha',
 ];
 
 function capitalizeStatus(status: string): string {
-  const s = String(status || "").trim();
-  if (!s) return "";
+  const s = String(status || '').trim();
+  if (!s) return '';
   return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
 }
 
@@ -357,19 +368,19 @@ function crewFromAttendance(
   return rows
     .filter((a) => set.has(a.status))
     .map((a) => ({
-      name: a.technician_name || a.technician_id || "—",
+      name: a.technician_name || a.technician_id || '—',
       status: a.status,
-      note: a.note || a.absence || "",
-      sn: a.pernr || "",
+      note: a.note || a.absence || '',
+      sn: a.pernr || '',
     }))
-    .sort((a, b) => a.name.localeCompare(b.name, "id"));
+    .sort((a, b) => a.name.localeCompare(b.name, 'id'));
 }
 
 /** Label shown in Other Status third column (Sakit / Izin / Off / Alpha / note). */
 export function otherStatusLabel(member: HandoverFormCrewMember): string {
-  const note = String(member.note || "").trim();
+  const note = String(member.note || '').trim();
   if (note) return note;
-  return capitalizeStatus(member.status) || "Other";
+  return capitalizeStatus(member.status) || 'Other';
 }
 
 function toUnitRow(
@@ -380,20 +391,20 @@ function toUnitRow(
   const smu = Number(job.smu || 0);
   const form = formLinesFromHandover(job, shiftDate);
   const plan_mp = form.planIds
-    .map((id) => techById.get(id)?.name || "")
+    .map((id) => techById.get(id)?.name || '')
     .filter(Boolean);
   const prevFromSnapshot = form.prevMpIds
-    .map((id) => techById.get(id)?.name || "")
+    .map((id) => techById.get(id)?.name || '')
     .filter(Boolean);
   return {
     job_id: job.id,
     unit_no: unitNoFromJob(job),
-    priority: String(job.priority || "").trim() || "—",
-    unit_in: formatHandoverDate(String(job.arrived_at || "")),
+    priority: String(job.priority || '').trim() || '—',
+    unit_in: formatHandoverDate(String(job.arrived_at || '')),
     est_dt: resolveEstDt(job),
-    customer: String(job.customer || "").trim(),
-    smu: smu > 0 ? String(smu) : "",
-    description: String(job.description || job.title || "").trim(),
+    customer: String(job.customer || '').trim(),
+    smu: smu > 0 ? String(smu) : '',
+    description: String(job.description || job.title || '').trim(),
     progress: form.progress,
     prev_mp: prevFromSnapshot.length ? prevFromSnapshot : prevMpNames(job),
     handover: form.handover,
@@ -401,21 +412,34 @@ function toUnitRow(
   };
 }
 
+export type HandoverFormBuildOptions = {
+  /** When set, only this job is included in the unit table. */
+  jobId?: string;
+};
+
 /** Build Hand Over Form payload for a calendar date (YYYY-MM-DD). */
 export async function buildHandoverFormPayload(
   date: string,
-  overrides?: HandoverFormPayloadOverrides | null
+  overrides?: HandoverFormPayloadOverrides | null,
+  options?: HandoverFormBuildOptions | null
 ): Promise<HandoverFormPayload> {
-  const ymd = String(date || "").trim();
+  const ymd = String(date || '').trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) {
-    throw new Error("Tanggal harus YYYY-MM-DD");
+    throw new Error('Tanggal harus YYYY-MM-DD');
   }
 
-  const jobs = await listJobsForExport([
-    "assigned",
-    "in_progress",
-    "paused",
-  ]);
+  const jobId = String(options?.jobId || '').trim();
+  let jobs = await listJobsForExport(['assigned', 'in_progress', 'paused']);
+  if (jobId) {
+    jobs = jobs.filter((j) => j.id === jobId);
+    if (!jobs.length) {
+      const found = await getJobById(jobId);
+      if (found?.job) jobs = [found.job];
+    }
+    if (!jobs.length) {
+      throw new Error('Job tidak ditemukan untuk export Hand Over Form');
+    }
+  }
   const snapshotNextCrewIds: string[] = [];
   const snapshotPrevMpIds: string[] = [];
   const planIds: string[] = [];
@@ -479,15 +503,15 @@ export async function buildHandoverFormPayload(
     if (!tech?.name) continue;
     nextCrewById.set(id, {
       name: tech.name,
-      status: "crew",
-      sn: tech.sn || tech.badge_id || "",
+      status: 'crew',
+      sn: tech.sn || tech.badge_id || '',
     });
   }
 
   const shift_period =
-    attendance.map((a) => String(a.dws || "").trim()).find(Boolean) ||
-    attendanceAll.map((a) => String(a.dws || "").trim()).find(Boolean) ||
-    "";
+    attendance.map((a) => String(a.dws || '').trim()).find(Boolean) ||
+    attendanceAll.map((a) => String(a.dws || '').trim()).find(Boolean) ||
+    '';
 
   const currentFromHeader = majorityLabel(headerShiftCodes);
   const nextFromHeader = majorityLabel(headerNextShiftCodes);
@@ -497,15 +521,14 @@ export async function buildHandoverFormPayload(
     {
       date: ymd,
       printed_at: new Date().toISOString(),
-      current_shift_label:
-        currentFromHeader || majorityLabel(fromShiftLabels),
+      current_shift_label: currentFromHeader || majorityLabel(fromShiftLabels),
       next_shift_label: nextFromHeader || majorityLabel(toShiftLabels),
       shift_period: periodFromHeader || shift_period,
-      hadir: crewFromAttendance(attendance, "hadir"),
+      hadir: crewFromAttendance(attendance, 'hadir'),
       // Not available on that date → Other Status (same foreman crew)
       sakit: crewFromAttendance(attendance, OTHER_STATUS_ATTENDANCE),
       next_crew: Array.from(nextCrewById.values()).sort((a, b) =>
-        a.name.localeCompare(b.name, "id")
+        a.name.localeCompare(b.name, 'id')
       ),
       units: jobs.map((j) => toUnitRow(j, techById, ymd)),
     },

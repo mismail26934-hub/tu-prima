@@ -2,11 +2,13 @@ import type { NextAuthConfig } from "next-auth";
 import { AUTH_BASE_PATH } from "@/lib/auth-path";
 
 function authUrlIsHttps() {
-  const url = process.env.AUTH_URL || process.env.NEXTAUTH_URL || "";
+  const url = (process.env.AUTH_URL || process.env.NEXTAUTH_URL || "").trim();
   return url.startsWith("https://");
 }
 
-const https = authUrlIsHttps();
+/** Production always sets Secure (ICTQA). HTTP only in `next dev` without https AUTH_URL. */
+const https =
+  process.env.NODE_ENV === "production" || authUrlIsHttps();
 
 /** Edge-compatible config only (no Node/fs). Used by middleware. */
 export const authConfig = {
@@ -23,8 +25,8 @@ export const authConfig = {
   },
   providers: [],
   trustHost: true,
-  // Secure cookies require HTTPS. HTTP local fallback keeps secure: false
-  // so Chrome accepts the session cookie on http://hostname:3000.
+  // Secure cookies require HTTPS. `next start` / production always Secure.
+  // HTTP local fallback is only `next dev` without https AUTH_URL.
   useSecureCookies: https,
   cookies: {
     sessionToken: {
